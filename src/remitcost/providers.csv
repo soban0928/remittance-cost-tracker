@@ -1,0 +1,25 @@
+provider_id,name,category,is_synthetic
+al_ansari,Al Ansari Exchange,exchange_house,0
+al_fardan,Al Fardan Exchange,exchange_house,0
+gcc_exchange,GCC Exchange,exchange_house,0
+lari,Lari Exchange,exchange_house,0
+wall_street,Wall Street Exchange,exchange_house,0
+dubai_islamic,Dubai Islamic Bank,bank,0
+emirates_nbd,Emirates NBD (DirectRemit),bank,0
+ubl,UBL (Tezraftaar),bank,0
+moneygram,MoneyGram,money_transfer_operator,0
+western_union,Western Union,money_transfer_operator,0
+remitly,Remitly,app,0
+wise,Wise,app,0
+demo_bank_a,Demo Bank A,bank,1
+demo_bank_b,Demo Bank B,bank,1
+demo_bank_c,Demo Bank C,bank,1
+demo_bank_d,Demo Bank D,bank,1
+demo_exchange_a,Demo Exchange A,exchange_house,1
+demo_exchange_b,Demo Exchange B,exchange_house,1
+demo_exchange_c,Demo Exchange C,exchange_house,1
+demo_exchange_d,Demo Exchange D,exchange_house,1
+demo_app_a,Demo App A,app,1
+demo_app_b,Demo App B,app,1
+demo_app_c,Demo App C,app,1
+demo_app_d,Demo App D,app,1

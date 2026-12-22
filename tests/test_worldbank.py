@@ -1,0 +1,97 @@
+"""Independent check: published World Bank results that this project did not calculate."""
+
+import csv
+
+import pytest
+
+from conftest import ROOT, WORLD_BANK
+from remitcost import db
+from remitcost.analysis import add_costs, compare_on, trend
+from remitcost.ingest import import_csv
+
+
+@pytest.fixture
+def survey(conn):
+    result = import_csv(conn, WORLD_BANK)
+    assert (result.inserted, result.duplicate, result.rejected) == (1116, 0, 0)
+    return add_costs(db.fetch_observations(conn, "survey"))
+
+
+def test_every_published_margin_and_total_is_reproduced(survey):
+    with (ROOT / "tests" / "worldbank_published.csv").open(encoding="utf-8") as handle:
+        published = {
+            (r["source_ref"], float(r["send_amount_aed"])): r for r in csv.DictReader(handle)
+        }
+    assert len(published) == len(survey) == 1116
+    for row in survey.itertuples():
+        expected = published[row.source_ref, row.amount_fils / 100]
+        # Published figures are rounded to 0.01 (so 0.005 either way), and the survey's own rates
+        # to about 4 decimals (up to 0.0002 more). The total adds two rounded parts.
+        assert row.markup_rate * 100 == pytest.approx(
+            float(expected["published_margin_pct"]), abs=0.0052
+        )
+        assert (row.fee / row.principal + row.markup_rate) * 100 == pytest.approx(
+            float(expected["published_total_pct"]), abs=0.0101
+        )
+        assert row.cost_to_principal == pytest.approx(row.fee / row.principal + row.markup_rate)
+
+
+def test_example_e6(survey):
+    """Third quarter of 2025, AED 735, as printed on the World Bank corridor page."""
+    ranked, _ = compare_on(survey, 735, "principal", "2025-08-22")
+    assert len(ranked) == 17
+    totals = {
+        (r.provider_id, r.payment_method): (round(100 * r.cost_to_principal, 2), r.total_cost)
+        for r in ranked.itertuples()
+    }
+    for service, percent, dirhams in (
+        (("al_ansari", "cash"), -0.49, -3.60),
+        (("moneygram", "cash"), 1.99, 14.65),
+        (("wise", "debit_card"), 5.12, 37.63),
+        (("western_union", "cash"), 6.32, 46.46),
+        (("dubai_islamic", "cash"), 11.90, 87.48),
+    ):
+        assert totals[service][0] == pytest.approx(percent, abs=0.001)
+        # The page multiplies a rounded margin by 735, so it can differ by 0.04.
+        assert totals[service][1] == pytest.approx(dirhams, abs=0.04)
+
+
+def test_fee_changes_with_the_amount(survey):
+    """Why a fee must not be carried to another amount."""
+    wise = survey[
+        (survey["provider_id"] == "wise")
+        & (survey["observed_on"] == "2025-08-20")
+        & (survey["payment_method"] == "debit_card")
+    ]
+    assert dict(zip(wise["amount_fils"], wise["fee"], strict=True)) == {
+        73_500: 36.60,
+        183_500: 78.61,
+    }
+
+
+def test_survey_is_quarterly_dated_and_genuine(survey):
+    assert survey["observed_at"].str.len().unique().tolist() == [10]
+    assert (survey["observed_at"] == survey["reference_as_of"]).all()
+    assert survey["is_synthetic"].unique().tolist() == [0]
+    points = trend(survey, 735, "principal", "2016-01-01", "2025-12-31")
+    assert points["period"].str.fullmatch(r"\d{4}-Q[1-4]").all()
+    gap = points[(points["provider_id"] == "al_ansari") & (points["status"] == "missing")]
+    assert set(gap["period"]) == {"2025-Q2"}  # the source has no such quarter
+
+
+def test_suspicious_published_rows_are_flagged_not_changed(survey):
+    flagged = survey[survey["blocked_by"] == "implausible_rate"]
+    assert flagged["provider_id"].unique().tolist() == ["al_fardan"]
+    assert flagged["source_ref"].nunique() == 3
+    assert flagged["markup_rate"].between(0.20, 0.22).all()
+
+
+def test_licence_and_required_attribution_are_stored(conn, survey):
+    batch = db.fetch_batches(conn, "survey").iloc[0]
+    assert batch["licence"] == "CC BY 4.0"
+    assert batch["attribution"] == (
+        "The World Bank, Remittance Prices Worldwide, "
+        "available at http://remittanceprices.worldbank.org"
+    )
+    assert "Changed from the original" in batch["notes"]
+    assert (batch["rows_read"], batch["rows_inserted"]) == (1116, 1116)
