@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments and tool caches
+.venv/
+.venv-*/
+.env
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Databases, generated data, downloads and manually collected quotes: never committed.
+# The World Bank extract is the only dataset in the repository (docs/DATA_PROVENANCE.md).
+*.db
+*.db-*
+*.sqlite*
+*.xlsx
+/data/*
+!/data/worldbank_uae_pakistan.csv
+!/data/worldbank_uae_pakistan.meta.toml
+
+# Local tools, OS and editors
+.claude/
+.DS_Store
+.idea/
+.vscode/
