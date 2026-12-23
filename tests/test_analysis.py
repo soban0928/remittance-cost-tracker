@@ -177,18 +177,30 @@ def test_stale_reference_is_visible_but_never_ranked(costed):
     assert excluded.empty
 
 
-def test_different_benchmarks_are_ordered_but_not_ranked(costed):
+def test_different_benchmarks_are_alphabetical_and_not_ranked(costed):
+    other = {"reference_rate": "79.6", "reference_source": "B"}
     frame = costed(
-        {"provider_id": "wise", "fee_aed": "0"},  # 0.8 / 80 = 1.00%
-        {"provider_id": "ubl", "fee_aed": "0", "reference_rate": "79.6", "reference_source": "B"},
+        {"provider_id": "wise", "fee_aed": "0", **other},  # 0.4 / 79.6 = 0.50%
+        {"provider_id": "ubl", "fee_aed": "0"},  # 0.8 / 80 = 1.00%
+        {"provider_id": "emirates_nbd", "fee_aed": "0", "quoted_rate": "78.4"},  # 2.00%
     )
     result = compare_on(frame, 1000, "outlay", DAY)
-    assert result.headline["provider_id"].tolist() == ["ubl", "wise"]  # 0.50% and 1.00%
-    # The recipient would get the same from both, which is why no rank is given.
-    assert result.headline["recipient_amount"].nunique() == 1
+    names = ["Emirates NBD (DirectRemit)", "UBL (Tezraftaar)", "Wise"]
+    assert result.headline["provider_name"].tolist() == names  # by cost, it would be reversed
+    # The last two pay out the same, which is why an order by cost would mislead.
+    assert result.headline["recipient_amount"].tolist()[1:] == pytest.approx([79_200, 79_200])
     assert not result.like_for_like
     assert result.headline["rank"].isna().all()
     assert result.benchmarks["reference_rate_e6"].tolist() == [79_600_000, 80_000_000]
+
+
+def test_stale_quotes_with_different_benchmarks_are_alphabetical(costed):
+    old = {"reference_as_of": "2026-01-02T09:00:00+04:00", "fee_aed": "0"}
+    frame = costed(
+        {"provider_id": "wise", **old, "reference_rate": "79.6", "reference_source": "B"},
+        {"provider_id": "ubl", **old},
+    )
+    assert compare_on(frame, 1000, "outlay", DAY).stale["provider_id"].tolist() == ["ubl", "wise"]
 
 
 def test_filters_by_method(costed):

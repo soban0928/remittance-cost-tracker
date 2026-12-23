@@ -106,9 +106,13 @@ def comparable_amounts(costed: pd.DataFrame, basis: str) -> list[float]:
 
 
 class Comparison(NamedTuple):
-    """Services at one amount in one period. Every table names its reason for being apart."""
+    """Services at one amount in one period. Every table names its reason for being apart.
 
-    headline: pd.DataFrame  # fresh, ordered by cost; ``rank`` is empty unless like for like
+    Costs that share one reference rate are in order of cost. Others are in alphabetical order,
+    because an order by cost would suggest a ranking.
+    """
+
+    headline: pd.DataFrame  # fresh; ``rank`` is empty unless like for like
     stale: pd.DataFrame  # usable, but the quote or its reference rate is old: never ranked
     excluded: pd.DataFrame  # no usable cost, or not comparable
 
@@ -122,7 +126,16 @@ class Comparison(NamedTuple):
     @property
     def like_for_like(self) -> bool:
         """Costs share one yardstick only if they share one reference rate."""
-        return len(self.benchmarks) <= 1
+        return _one_benchmark(self.headline)
+
+
+def _one_benchmark(quotes: pd.DataFrame) -> bool:
+    return len(quotes[["reference_source", "reference_rate_e6"]].drop_duplicates()) <= 1
+
+
+def _in_order(quotes: pd.DataFrame) -> pd.DataFrame:
+    first = "rounded" if _one_benchmark(quotes) else "provider_name"
+    return quotes.sort_values([first, *SERVICE], kind="stable", ignore_index=True)
 
 
 def compare(
@@ -170,10 +183,9 @@ def compare(
     ]
     # Costs equal to a millionth of a dirham share a rank.
     latest["rounded"] = latest["total_cost"].round(6)
-    latest = latest.sort_values(["rounded", *SERVICE], kind="stable")
     is_stale = latest["warnings"].map(lambda names: not STALE.isdisjoint(names)).astype(bool)
-    headline = latest[~is_stale].reset_index(drop=True)
-    stale = latest[is_stale].drop(columns="rounded").reset_index(drop=True)
+    headline = _in_order(latest[~is_stale])
+    stale = _in_order(latest[is_stale]).drop(columns="rounded")
     headline["rank"] = headline.pop("rounded").rank(method="min").astype("Int64")
     result = Comparison(headline, stale, _left_out(chosen, latest, matches, stated, in_period))
     if not result.like_for_like:

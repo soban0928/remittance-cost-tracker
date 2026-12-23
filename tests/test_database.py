@@ -4,7 +4,8 @@ import sqlite3
 
 import pytest
 
-from remitcost import db
+from remitcost import cli, db
+from remitcost.ingest import import_csv
 
 GOOD = {
     "provider_id": "demo_app_a",
@@ -151,3 +152,17 @@ def test_transaction_undoes_everything_on_error(conn):
 def test_unknown_dataset_is_refused(conn):
     with pytest.raises(ValueError, match="unknown dataset"):
         db.fetch_observations(conn, "all")
+
+
+def test_outdated_database_is_kept_with_the_data_in_it(conn, write_csv, tmp_path, capsys):
+    """Every command refuses an older database and leaves the user's own quotes untouched."""
+    own = write_csv({})
+    assert import_csv(conn, own).inserted == 1
+    conn.execute(f"PRAGMA user_version = {db.SCHEMA_VERSION - 1}")
+    conn.close()
+    path = tmp_path / "test.db"
+    before = path.read_bytes()
+    for command in (["init"], ["demo"], ["import", str(own)]):
+        assert cli.main(["--db", str(path), *command]) == 1
+        assert "It was not changed. Keep it" in capsys.readouterr().err
+        assert path.read_bytes() == before

@@ -67,8 +67,9 @@ def check_version(conn: sqlite3.Connection) -> None:
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     if version != SCHEMA_VERSION:
         raise DatabaseError(
-            f"schema version {version}, expected {SCHEMA_VERSION}: run 'remitcost init' on a new "
-            "file and import the CSVs again"
+            f"this database has schema version {version}, and {SCHEMA_VERSION} is needed. It was "
+            "not changed. Keep it if it holds data you added. To continue, choose a new file with "
+            "--db, run 'remitcost init' and import your CSV files again"
         )
 
 

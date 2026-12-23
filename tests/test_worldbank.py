@@ -4,7 +4,7 @@ import pytest
 
 from conftest import WORLD_BANK
 from remitcost import db
-from remitcost.analysis import add_costs, compare_on, trend
+from remitcost.analysis import add_costs, compare_on, quarter_bounds, trend
 from remitcost.ingest import import_csv
 
 
@@ -104,3 +104,38 @@ def test_licence_and_required_attribution_are_stored(conn, survey):
     )
     assert "Changed from the original" in batch["notes"]
     assert (batch["rows_read"], batch["rows_inserted"]) == (1255, 1255)
+
+
+def test_findings_in_the_readme(survey):
+    usable = survey[survey["blocked_by"] == ""]
+    free = usable[usable["fee_fils"] == 0]
+    assert (len(usable), len(free)) == (1249, 618)
+    assert (free["quoted_rate_e6"] < free["reference_rate_e6"]).sum() == 505
+
+    charged = usable[usable["fee_fils"] > 0]
+    assert len(charged) == 631
+    assert (charged["markup_cost"] > charged["fee"]).sum() == 102
+
+    columns = ["source_ref", "amount_fils", "fee_fils", "reported_cost_bp"]
+    small = usable.loc[usable["amount_fils"] == 73_500, columns]
+    large = usable.loc[usable["amount_fils"] == 183_500, columns]
+    pairs = small.merge(large, on="source_ref", suffixes=("", "_large"))
+    pairs = pairs[pairs["fee_fils"] > 0]
+    assert len(pairs) == 397
+    assert (pairs["reported_cost_bp_large"] < pairs["reported_cost_bp"]).all()
+
+    for amount, highest in ((735, 1190), (1835, 676)):
+        latest = compare_on(survey, amount, "principal", "2025-08-22").headline
+        assert (len(latest), latest["provider_id"].nunique()) == (17, 11)
+        assert (latest["reported_cost_bp"].min(), latest["reported_cost_bp"].max()) == (
+            -49,
+            highest,
+        )
+
+    assert (usable["reported_cost_bp"] < 0).sum() == 107
+    quarters = sorted({quarter_bounds(day)[0] for day in survey["observed_on"]})
+    comparisons = [
+        compare_on(survey, amount, "principal", day) for day in quarters for amount in (735, 1835)
+    ]
+    assert len(comparisons) == 74
+    assert sum(comparison.like_for_like for comparison in comparisons) == 38

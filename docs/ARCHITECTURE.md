@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** implemented in M1 to M3.
+**Status:** implemented.
 
 ## 1. Data flow
 
@@ -81,6 +81,8 @@ The schema is [schema.sql](../src/remitcost/schema.sql), with five tables:
 
 To correct a wrong value, fix the CSV and rebuild. There is no command that edits observations.
 
+**No command deletes or replaces a file.** A database with another schema version is refused and left as it was, with instructions to use a new file. `remitcost demo` refuses to overwrite a CSV whose content differs from what it generates.
+
 ## 5. API
 
 All endpoints are `GET`, under `/api/v1`. The API opens the database in SQLite's read-only mode, so a write fails even if a route contained one. FastAPI generates documentation at `/docs`.
@@ -101,9 +103,9 @@ All endpoints are `GET`, under `/api/v1`. The API opens the database in SQLite's
 - `amount` must be one that was observed on that basis. Otherwise the error lists the available amounts.
 - `limit` is 1 to 1,000. Unknown parameters are rejected.
 - Missing results are `null` with a reason, never zero.
-- `rank` is `null` when the headline costs use different reference rates, and `like_for_like` is then false.
+- When the headline costs use different reference rates, `like_for_like` is false, `rank` is `null` and the order is alphabetical.
 - Cost shares are fractions: 0.011 is 1.1%.
-- `/datasets` and `/annual-difference` were added in M3. The dashboard needs the first to offer only observed dates and amounts, and the second because it calculates nothing itself.
+- `/datasets` and `/annual-difference` were added to the original plan. The dashboard needs the first to offer only observed dates and amounts, and the second because it calculates nothing itself.
 
 Every response about a dataset carries `dataset`, `is_synthetic` and `frequency`, and every quote its observation date. Every error has one shape:
 

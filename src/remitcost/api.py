@@ -580,7 +580,10 @@ def _add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(sqlite3.Error)
     async def no_database(request: Request, error: Exception) -> JSONResponse:
         log.error("database unavailable: %s", error)
-        message = "The database is missing or unreadable. Run 'remitcost init', then import data"
+        message = (
+            "The database is missing, damaged or from another version. Run 'remitcost init' for "
+        )
+        message += "details. It never deletes a file"
         return reply(503, "database_unavailable", message)
 
     @app.exception_handler(Exception)

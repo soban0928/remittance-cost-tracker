@@ -1,8 +1,8 @@
 # Specification
 
-**Status:** approved on 2026-12-22 with amendments to D5, D7, D8 and D10, which are included here. Three further clarifications were made on 2026-12-23, when M1 and M2 were approved: stale costs stay out of headline comparisons, reported survey costs are kept with their own benchmarks, and the genuine data has no limit on the number of providers.
+**Status:** approved on 2026-12-22 with amendments to D5, D7, D8 and D10, which are included here. Three further clarifications were made on 2026-12-23, when M1 and M2 were approved: stale costs stay out of headline comparisons, reported survey costs are kept with their own benchmarks, and the genuine data has no limit on the number of providers. When M3 was approved, alphabetical order replaced order by cost for quotes with different benchmarks.
 
-Related documents: [MATHEMATICS.md](MATHEMATICS.md) (formulas and worked examples), [ARCHITECTURE.md](ARCHITECTURE.md) (schema, modules, API, dashboard), [DATA_PROVENANCE.md](DATA_PROVENANCE.md) (sources, CSV format, quality rules). Decisions (D1, D2, …) are listed in [REVIEW_HANDOFF.md](../REVIEW_HANDOFF.md).
+Related documents: [MATHEMATICS.md](MATHEMATICS.md) (formulas and worked examples), [ARCHITECTURE.md](ARCHITECTURE.md) (schema, modules, API, dashboard), [DATA_PROVENANCE.md](DATA_PROVENANCE.md) (sources, CSV format, quality rules). Decisions cited as D1, D2 and so on are in section 9.
 
 ## 1. Purpose
 
@@ -43,7 +43,7 @@ These take priority over every feature.
 - **F2. Import.** Load a CSV and its provenance file in one transaction. Report rows inserted, duplicated and rejected, with a reason for each rejection. Importing the same file again changes nothing.
 - **F3. Demonstration data.** One command generates 181 days (1 January to 30 June 2026) for 12 fictional providers at two amounts, from a fixed seed: 4,258 quotes, after deliberate gaps.
 - **F4. Costs.** For each observation: fee, FX markup, total cost, cost as a percentage of the principal and of the sender's total expenditure, effective rate and recipient amount.
-- **F5. Comparison.** Order services by cost on a date (daily data) or in a quarter (survey data), for one dataset and one comparable amount. Give ranks only if every cost uses the same reference rate. Show stale costs apart, with a warning. List what was left out and why.
+- **F5. Comparison.** Compare services on a date (daily data) or in a quarter (survey data), for one dataset and one comparable amount. Order them by cost, with ranks, only if every cost uses the same reference rate. Otherwise list them alphabetically. Show stale costs apart, with a warning. List what was left out and why.
 - **F6. Trends.** Cost per service at the dataset's own frequency, with gaps visible, and medians with the number of observations behind them.
 - **F6a. World Bank extract.** Genuine quarterly survey rows for this corridor, kept as a separate dataset with the costs the World Bank reported.
 - **F7. Annual difference.** Convert a difference in cost percentage into AED per year for a monthly amount. The AED 2,000 example is labelled hypothetical.
@@ -71,7 +71,7 @@ These take priority over every feature.
 - Python 3.11 and 3.12, with the tests passing on both. Ruff lint and format clean. Locked with uv.
 - No network access in the application or the tests, beyond this computer. The one exception is the API's `/docs` page, whose viewer FastAPI loads from a public CDN.
 - Runtime dependencies: pandas, FastAPI, Uvicorn, Streamlit and HTTPX. Charts use Altair, which Streamlit already installs. SQLite comes from the standard library.
-- Streamlit usage statistics are switched off in the committed configuration.
+- Streamlit usage statistics are switched off by the `dashboard` command.
 
 ## 7. Test plan
 
@@ -99,3 +99,19 @@ Each ends with an updated REVIEW_HANDOFF.md and a stop for review.
 | **M2** Analytics | Costs, comparison, trends, annual difference | Groups A, B, C and F pass; every documented example is reproduced |
 | **M3** Interfaces | API and dashboard | Groups G and H pass; pages checked in a browser at desktop and narrow widths |
 | **M4** Release preparation | README, limitations, licence, privacy audit | A clean checkout installs and passes on both versions; every README figure is reproducible; nothing is published without separate approval |
+
+## 9. Decisions
+
+The owner's decisions that the documents cite:
+
+| # | Decision |
+|---|---|
+| D1 | Synthetic quotes belong only to fictional providers |
+| D2 | A genuine World Bank extract is included as a separate quarterly dataset |
+| D3 | The default comparison is a fixed budget with the fee deducted |
+| D4 | Money transfer operators are a fourth provider category |
+| D5 | Cost to principal and cost to total expenditure are separate figures. Only equal amounts are compared, and fees are never assumed constant |
+| D6 | The payment method is recorded |
+| D7 | The dashboard reads the API over local HTTP |
+| D8 | Reference rates are stale after 24 hours and unused after 96. Later ones are never used, and no times are invented |
+| D10 | Identical imports change nothing. Conflicts are reported, never overwritten |

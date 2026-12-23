@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from random import Random
 
-from remitcost.ingest import COLUMNS
+from remitcost.ingest import COLUMNS, ImportFileError
 
 SEED = 20260101
 FIRST_DAY = date(2026, 1, 1)
@@ -100,9 +100,16 @@ def generate_csv(seed: int = SEED) -> str:
 
 
 def write_demo(folder: Path) -> Path:
-    """Write the CSV and its provenance file. Return the path of the CSV."""
+    """Write the CSV and its provenance file. Return the path of the CSV.
+
+    A file with other content is never overwritten, because the user may have put it there.
+    """
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "synthetic_demo.csv"
-    path.write_text(generate_csv(), encoding="utf-8", newline="")
-    path.with_suffix(".meta.toml").write_text(META.format(seed=SEED), encoding="utf-8")
+    contents = {path: generate_csv(), path.with_suffix(".meta.toml"): META.format(seed=SEED)}
+    for target, text in contents.items():
+        if target.exists() and target.read_bytes() != text.encode():
+            raise ImportFileError(f"{target} has other content. It was not changed: move it first")
+    for target, text in contents.items():
+        target.write_text(text, encoding="utf-8", newline="")
     return path

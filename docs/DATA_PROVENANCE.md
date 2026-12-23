@@ -1,6 +1,6 @@
 # Data provenance and conventions
 
-**Status:** implemented in M1, with the selection rule revised in M3.
+**Status:** implemented.
 
 ## 1. The central problem
 
@@ -44,7 +44,7 @@ Of 1,266 prices (633 entries at two amounts), 1,255 qualify. The 11 left out are
 - Combined payment options such as "Bank account transfer,Debit/credit card" become `multiple`.
 - Interbank rates are rounded to 6 decimals and reported costs to 2.
 
-**Reported costs and benchmarks.** Each cost was measured by the World Bank against the interbank rate it recorded with that quote. Within one quarter these rates can differ, by up to 11 values. The reported costs are kept as they are and shown as such, not recalculated against a common rate, and they are not ranked when the rates differ ([MATHEMATICS.md](MATHEMATICS.md), section 4).
+**Reported costs and benchmarks.** Each cost was measured by the World Bank against the interbank rate it recorded with that quote. Within one quarter these rates can differ, by up to 11 values. The reported costs are kept as they are and shown as such, not recalculated against a common rate, and services are listed alphabetically, without ranks, when the rates differ ([MATHEMATICS.md](MATHEMATICS.md), section 4).
 
 **Limits of this data:**
 
@@ -156,4 +156,4 @@ Three days is the most that is certain to stay within 96 hours when times are un
 
 ## 8. Never committed
 
-Databases, downloaded files, manually collected quotes, `.env` files, screenshots of accounts, personal details and private learning material. M1 adds matching `.gitignore` rules, and M4 audits the files and the Git history.
+Databases, downloaded files, manually collected quotes, `.env` files, screenshots of accounts, personal details and private learning material. `.gitignore` has matching rules. The files and the Git history were checked before release.

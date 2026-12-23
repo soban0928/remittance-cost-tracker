@@ -122,8 +122,11 @@ def test_comparison_table_shows_the_api_values(show, api, dataset, amount, basis
 
 def test_survey_comparison_says_it_is_not_like_for_like(show):
     app = show("Compare", "survey")
-    assert "They are not strictly like for like." in text(app)
-    assert "listed in order of cost but not ranked" in text(app)
+    names = [row["Provider"] for row in tables(app)["Headline comparison"]]
+    assert [n.split(" | ")[0] for n in names] == sorted(n.split(" | ")[0] for n in names)
+    assert "Costs run from \N{MINUS SIGN}0.49% to 6.76% of the amount converted." in text(app)
+    assert "so they are not strictly like for like." in text(app)
+    assert "listed alphabetically and not ranked" in text(app)
     assert "Costs are as reported by the World Bank." in text(app)
     assert "Reference date, no time" in tables(app)["Headline comparison"][0]
     assert app.selectbox[1].options[-1] == "Q2 2016"
@@ -343,3 +346,4 @@ def test_commands_start_local_servers(monkeypatch, tmp_path):
     options = " ".join(started["command"])
     assert "--server.address 127.0.0.1" in options
     assert "--browser.gatherUsageStats false" in options
+    assert "--theme.base light" in options

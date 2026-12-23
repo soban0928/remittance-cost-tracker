@@ -74,7 +74,7 @@ A comparison fixes the dataset, the period and one **comparable amount**, on one
 | Quote 1 | 79.20 | 80.00 | 1.00% | 79,200 PKR |
 | Quote 2 | 79.20 | 79.60 | 0.50% | 79,200 PKR |
 
-The recipient gets the same, yet one cost is half the other. So when reference rates differ, costs are listed in order but **not ranked**, and are described as not strictly like for like. Nothing is recalculated against a common rate: survey costs stay as the World Bank reported them. In the extract, 38 of 74 comparisons (37 quarters at two amounts) have one benchmark, and 36 have several.
+The recipient gets the same, yet one cost is half the other. So when reference rates differ, services are listed **alphabetically and not ranked**, and are described as not strictly like for like. Nothing is recalculated against a common rate: survey costs stay as the World Bank reported them. In the extract, 38 of 74 comparisons (37 quarters at two amounts) have one benchmark, and 36 have several.
 
 **A headline comparison uses only fresh costs.** Stale ones are shown apart, with a warning and without a rank.
 

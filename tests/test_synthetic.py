@@ -68,3 +68,18 @@ def test_command_line_reports_rejected_rows_and_refused_files(tmp_path, write_cs
     assert "line 3: conflict (fee_fils)" in capsys.readouterr().out
     assert main([*database, "import", str(tmp_path / "absent.csv")]) == 1
     assert "error:" in capsys.readouterr().err
+
+
+def test_demo_never_overwrites_a_file_with_other_content(tmp_path, capsys):
+    database = ["--db", str(tmp_path / "x.db")]
+    assert main([*database, "init"]) == 0
+    for name in ("synthetic_demo.csv", "synthetic_demo.meta.toml"):
+        mine = tmp_path / name
+        mine.write_text("my own notes", encoding="utf-8")
+        assert main([*database, "demo"]) == 1
+        assert "It was not changed" in capsys.readouterr().err
+        assert mine.read_text(encoding="utf-8") == "my own notes"
+        assert len(list(tmp_path.iterdir())) == 2  # the database and this file
+        mine.unlink()
+    assert main([*database, "demo"]) == 0
+    assert main([*database, "demo"]) == 0

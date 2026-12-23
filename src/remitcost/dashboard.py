@@ -292,15 +292,16 @@ def compare_page(info: Row) -> None:
 def _headline(result: Row, headline: list[Row], survey: bool) -> None:
     field = "reported_cost_to_principal" if survey else f"cost_to_{result['basis']}"
     rates = [entry["reference_rate"] for entry in result["benchmarks"]]
-    spread = f"{percent(headline[0][field])} to {percent(headline[-1][field])}"
+    costs = [row[field] for row in headline]
+    spread = f"{percent(min(costs))} to {percent(max(costs))}"
     text = f"Costs run from {spread} of {BASIS[result['basis']]}. "
     if result["like_for_like"]:
         text += f"All are measured against one reference rate, {figure(rates[0], 4)} PKR per AED."
     else:
         text += (
             f"They are measured against {len(rates)} different reference rates, "
-            f"{figure(min(rates), 4)} to {figure(max(rates), 4)} PKR per AED, so they are listed "
-            "in order of cost but not ranked. They are not strictly like for like."
+            f"{figure(min(rates), 4)} to {figure(max(rates), 4)} PKR per AED, so they are not "
+            "strictly like for like. They are listed alphabetically and not ranked."
         )
     note(text)
     if survey:

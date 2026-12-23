@@ -16,6 +16,21 @@ from remitcost.synthetic import write_demo
 DEFAULT_DB = Path("data/remitcost.db")
 DASHBOARD = Path(__file__).with_name("dashboard.py")
 HOST = "127.0.0.1"  # both servers are for this computer only
+# Passed on the command line, so that they also apply outside the project folder.
+STREAMLIT_OPTIONS = {
+    "server.address": HOST,
+    "server.headless": "true",
+    "browser.gatherUsageStats": "false",
+    "client.toolbarMode": "minimal",
+    "client.showErrorDetails": "none",
+    "theme.base": "light",
+    "theme.font": "sans serif",
+    "theme.primaryColor": "#8a1c4a",
+    "theme.backgroundColor": "#ffffff",
+    "theme.secondaryBackgroundColor": "#f3f5f7",
+    "theme.textColor": "#1b2430",
+    "theme.baseRadius": "2px",
+}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,8 +77,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def _run_dashboard(port: int, api_url: str) -> int:
     command = [sys.executable, "-m", "streamlit", "run", str(DASHBOARD)]
-    command += ["--server.address", HOST, "--server.port", str(port)]
-    command += ["--browser.gatherUsageStats", "false"]
+    for name, value in {**STREAMLIT_OPTIONS, "server.port": str(port)}.items():
+        command += [f"--{name}", value]
     try:
         return subprocess.run(command, env={**os.environ, "REMITCOST_API": api_url}).returncode
     except KeyboardInterrupt:
