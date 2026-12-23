@@ -285,6 +285,29 @@ def test_empty_dataset_is_empty_not_an_error(api):
     assert (body["problems"], body["usability"]["observations"]) == ([], 0)
 
 
+@pytest.mark.parametrize(
+    ("dataset", "amount", "basis", "day", "start", "end"),
+    [
+        ("synthetic", 2000, "outlay", "0001-01-01", "0001-01-01", "0001-01-01"),
+        ("synthetic", 2000, "outlay", "0001-01-03", "0001-01-01", "0001-01-03"),
+        ("synthetic", 2000, "outlay", "0001-01-04", "0001-01-01", "0001-01-04"),
+        ("synthetic", 2000, "outlay", "9999-12-31", "9999-12-28", "9999-12-31"),
+        ("survey", 735, "principal", "0001-01-01", "0001-01-01", "0001-03-31"),
+        ("survey", 735, "principal", "1677-09-21", "1677-07-01", "1677-09-30"),
+        ("survey", 735, "principal", "2262-04-12", "2262-04-01", "2262-06-30"),
+        ("survey", 735, "principal", "9999-12-31", "9999-10-01", "9999-12-31"),
+    ],
+)
+def test_comparison_at_the_ends_of_the_calendar_is_empty(
+    api, dataset, amount, basis, day, start, end
+):
+    response = api("comparisons", dataset=dataset, amount=amount, basis=basis, date=day)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["period_start"], body["period_end"]) == (start, end)
+    assert (body["headline"], body["stale"], body["benchmarks"]) == ([], [], [])
+
+
 def test_nothing_can_be_written(api, api_url, shared_db):
     before = hashlib.sha256(shared_db.read_bytes()).hexdigest()
     for method in ("POST", "PUT", "PATCH", "DELETE"):

@@ -4,6 +4,7 @@ Every function takes the frame returned by ``db.fetch_observations``, which hold
 Nothing here reads the database, fills a gap or converts a quote to another amount.
 """
 
+from calendar import monthrange
 from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import NamedTuple
@@ -243,7 +244,9 @@ def comparison_period(costed: pd.DataFrame, day: str) -> tuple[str, str]:
     """The dates whose quotes a comparison on this day may show."""
     if _frequency(costed) == "quarterly":
         return quarter_bounds(day)
-    return (date.fromisoformat(day) - timedelta(days=STALE_QUOTE_DAYS)).isoformat(), day
+    chosen = date.fromisoformat(day)
+    days_back = min(STALE_QUOTE_DAYS, (chosen - date.min).days)  # the calendar starts in year 1
+    return (chosen - timedelta(days=days_back)).isoformat(), day
 
 
 def trend(costed: pd.DataFrame, amount: float, basis: str, start: str, end: str) -> pd.DataFrame:
@@ -353,12 +356,17 @@ def period_of(day: str, frequency: str) -> str:
 
 def period_start(period: str) -> str:
     """The first date of a period named by ``period_of``."""
-    return quarter_bounds(period)[0] if "Q" in period else period
+    if "Q" not in period:
+        return period
+    year, quarter = period.split("-Q")
+    return f"{year}-{3 * int(quarter) - 2:02}-01"
 
 
 def quarter_bounds(day: str) -> tuple[str, str]:
-    quarter = pd.Period(day, freq="Q")
-    return quarter.start_time.date().isoformat(), quarter.end_time.date().isoformat()
+    """First and last date of the calendar quarter. Works for every date, unlike pandas."""
+    start = period_start(period_of(day, "quarterly"))
+    year, last_month = start[:4], int(start[5:7]) + 2
+    return start, f"{year}-{last_month:02}-{monthrange(int(year), last_month)[1]}"
 
 
 def _expected_periods(
