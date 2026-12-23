@@ -1,96 +1,70 @@
-# Review handoff: Milestone 3
+# Review handoff: Milestone 4, release preparation
 
 - **Date:** 2026-12-23
-- **State:** the API and dashboard are complete and tested, and your three clarifications to M1 and M2 are applied. M4, release preparation, has not been started.
-- **Repository:** local only, branch `main`, no remote. Commits use the GitHub no-reply address. Nothing has been published or pushed.
+- **State:** ready for independent review. **Not published.** The repository is local, on branch `main`, with no remote.
+- **To run it:** see the [README](README.md#run-it).
 
-## 1. How to check it
+## 1. The three final adjustments
 
-The commands are in the [README](README.md#run-it). **A database made before this milestone must be deleted and rebuilt**, because the schema changed. `remitcost init` says so if it finds an old one.
-
-## 2. Your clarifications
-
-| # | What was done | Where |
+| Adjustment | What was done | Tested by |
 |---|---|---|
-| 1. Stale references | Shown in their own table with a warning. Never in a headline comparison, a rank or a median. In charts they are hollow points | `compare` in `analysis.py` |
-| 2. Different benchmarks | The World Bank's own margin and total are now stored with each quote and shown as "Reported cost". If a comparison uses several reference rates, it is ordered but **not ranked**, and the page says it is not strictly like for like. Date-only references are labelled in tables and charts | MATHEMATICS 4, `schema.sql` |
-| 3. No provider limit | UAE Exchange, WorldRemit and Ezremit are back. The extract has 1,255 quotes from 14 providers, chosen by a written rule. All 1,116 earlier quotes are unchanged. The demonstration still has 12 fictional providers | DATA_PROVENANCE 2 |
+| Alphabetical order for different benchmarks | Services measured against different reference rates are listed by provider name, without ranks, in the API, table and chart. This also applies to the stale table. Quotes that share one rate are still ranked by cost | `test_different_benchmarks_are_alphabetical_and_not_ranked`, `test_survey_comparison_says_it_is_not_like_for_like` |
+| World Bank start date | Kept at the second quarter of 2016, with the reason in [DATA_PROVENANCE.md](docs/DATA_PROVENANCE.md), section 2 | |
+| Outdated databases | The code never deleted a database, but its message did not say what to do with one that holds your own data. Every command now refuses it, leaves it unchanged and explains how to continue with a new file | `test_outdated_database_is_kept_with_the_data_in_it` |
 
-Of 74 possible survey comparisons, 38 share one benchmark and are ranked; 36 do not and are not.
+**A related fault was found and fixed.** `remitcost demo` overwrote any file already named `synthetic_demo.csv`. It now refuses if the content is not its own.
 
-## 3. API
-
-Seven `GET` endpoints, described in [ARCHITECTURE.md](docs/ARCHITECTURE.md) section 5. Two were not in the approved plan: `/datasets`, so the dashboard offers only observed dates and amounts, and `/annual-difference`, so the dashboard calculates nothing itself.
-
-## 4. Dashboard
-
-Every figure is fetched from the API over HTTP. The dataset is chosen first, and nothing on a page mixes datasets, apart from a coverage table that lists each on its own row.
-
-| Page | Desktop | Mobile |
-|---|---|---|
-| Compare, synthetic | [view](docs/screenshots/compare-synthetic-desktop.png) | [view](docs/screenshots/compare-synthetic-mobile.png) |
-| Compare, World Bank | [view](docs/screenshots/compare-survey-desktop.png) | [view](docs/screenshots/compare-survey-mobile.png) |
-| Compare, stale references (a Sunday) | [view](docs/screenshots/compare-stale-desktop.png) | [view](docs/screenshots/compare-stale-mobile.png) |
-| Trends, synthetic | [view](docs/screenshots/trends-synthetic-desktop.png) | [view](docs/screenshots/trends-synthetic-mobile.png) |
-| Trends, World Bank | [view](docs/screenshots/trends-survey-desktop.png) | [view](docs/screenshots/trends-survey-mobile.png) |
-| Annual cost | [view](docs/screenshots/annual-cost-desktop.png) | [view](docs/screenshots/annual-cost-mobile.png) |
-| Data and method, synthetic | [view](docs/screenshots/data-synthetic-desktop.png) | [view](docs/screenshots/data-synthetic-mobile.png) |
-| Data and method, World Bank | [view](docs/screenshots/data-survey-desktop.png) | [view](docs/screenshots/data-survey-mobile.png) |
-| Empty dataset | [view](docs/screenshots/compare-empty-desktop.png) | [view](docs/screenshots/compare-empty-mobile.png) |
-| API not running | [view](docs/screenshots/backend-unavailable-desktop.png) | [view](docs/screenshots/backend-unavailable-mobile.png) |
-
-Taken in Chrome at 1,280 and 390 pixels wide, from the running application.
-
-## 5. Test results
+## 2. Verification
 
 | Check | Result |
 |---|---|
-| Full suite, Python 3.12 and 3.11 | 254 passed on each |
-| Full suite with the oldest direct dependencies allowed, Python 3.11 | 254 passed |
+| Fresh clone, new locked environment, Python 3.12.16 and 3.11.18 | 258 tests passed on each; Ruff lint and format clean |
 | Coverage, lines and branches | 99% |
-| Ruff lint and format | Clean |
-| API | Tested over real local HTTP, against hand calculations and against the analytics functions |
-| Dashboard against API | Every amount, rate, cost and rank in both headline tables, and the medians and counts of both trend tables, compared with separate API calls |
-| World Bank margins and totals | All 1,255 reproduced to within their rounding |
-| World Bank extract rebuilt from the workbook | Identical file |
-| Deliberate faults put into the code | 13 of 14 caught at first. The last, opening the database in a writable mode, led to a new check that catches it |
-| Browser | No console errors and no sideways page scrolling at either width. Wide tables scroll inside their own frame |
+| Installed package, both versions, outside the project folder | Database created, both datasets imported, repeat imports changed nothing |
+| API from the installed package | All seven endpoints answered; a write attempt returned 405 |
+| Dashboard from the installed package, in Chrome | All four pages and both datasets shown; no console errors; the browser contacted only this computer |
+| README findings | Every count reproduced by `test_findings_in_the_readme` |
 
-GitHub Actions has not run, because the repository is not published. Its steps were run locally from a clean clone on both Python versions.
+**Found this way:** the dashboard's colours and privacy settings came from a file in the project folder, so an installed copy ignored them. The `dashboard` command now passes them itself.
 
-**Found and fixed on the way:**
+GitHub Actions has not run, because the repository is not published. The same steps were run locally on macOS, not on Linux.
 
-- Every chart failed in the browser while all server-side checks passed, because Streamlit rejects one form of a chart setting.
-- Three suspicious Al Fardan readings stretched the survey chart to 25%. Quotes that fail a check are now gaps in charts, and are counted as unusable beside them.
-- The oldest FastAPI and pandas versions the project claimed to support did not work, so the minimums were raised.
+## 3. Privacy audit
 
-## 6. Choices to review
+Every version of every file in the Git history, the commit messages and the author details were searched for names, email addresses, home-folder paths, private keys and common credential formats.
 
-1. **A quote from an earlier day is treated like a stale reference.** It is shown apart and not ranked, because it was measured against an earlier rate. You asked for this only for stale references.
-2. **Weekends have no headline comparison in the synthetic data**, since its reference rate is published on weekdays only. The page says so and shows the stale costs.
-3. **The survey still starts in the second quarter of 2016.** An older World Bank sheet has 229 more entries from 2011, but does not record payment and pickup methods separately. Including them would need a judgement on how to match services.
-4. **Survey medians are calculated, not reported.** They use this project's costs, which match the reported ones to within 0.01 percentage points. Each quote keeps its own benchmark.
-5. **The provider categories are this project's own.** The World Bank uses only "Bank" and "Money Transfer Operator".
+- Nothing private was found. The only personal identifier is the GitHub user name with its no-reply address.
+- The images hold no embedded text or metadata.
+- Databases, downloads, generated data and hand-collected quotes are ignored by Git and have never been committed.
 
-## 7. Known limits
+A pattern search cannot prove that nothing private exists. It is worth a quick read before publishing.
 
-- The synthetic data is the only daily data and says nothing about real providers.
-- Own records are empty, and Remitly has no observations.
-- The dashboard has a light theme only.
-- Page styling relies on Streamlit's internal element names, so a Streamlit upgrade may need a visual check. The lockfile fixes the version.
-- FastAPI's `/docs` page loads its viewer from a public CDN. The API itself needs no network.
-- Not tested with a screen reader. Tables use header cells and captions, and charts have descriptions.
+## 4. Licences
 
-## 8. Questions for an independent reviewer
+- **World Bank data:** CC BY 4.0, confirmed again in its Data Catalog on 2026-12-23. Redistribution is allowed with credit and a note of changes, and both are given in the README, the dashboard, the provenance file and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Software:** the licences declared by all installed packages were checked. All are permissive except certifi (MPL-2.0). No third-party code is redistributed.
+- This is a reading of the published terms, not legal advice.
 
-1. Is an ordered but unranked list clear enough about different benchmarks, or does the order still suggest a ranking?
-2. Is the selection rule for the World Bank data fair, including its start date?
-3. Does any wording read as a recommendation?
+## 5. Known limits
 
-## 9. AI assistance
+- There is no genuine daily data. Every daily view is synthetic.
+- Three Al Fardan surveys show rates about 21% below the interbank rate, possibly errors in the source. They are kept unchanged, flagged and left out of comparisons.
+- Survey medians in Trends are calculated by this project from the stored fees and rates. They match the reported costs to within 0.01 percentage points, but each quote keeps its own benchmark.
+- The provider categories are this project's own.
+- Page styling relies on Streamlit's internal element names. The lockfile fixes the version, and an upgrade needs a visual check.
+- FastAPI's `/docs` page loads its viewer from a public CDN. Nothing else needs a network after installation.
+- Not tested with a screen reader. Light theme only.
 
-Anthropic's Claude, through Claude Code, drafted the documents and wrote the code and tests. The owner set the requirements, made the design decisions and approved each milestone. No independent review by a third party is recorded here.
+## 6. Questions for the reviewer
 
-## 10. Next step
+1. Do the README findings claim more than the data supports?
+2. Is the World Bank selection rule fair, including its start date?
+3. Does any wording read as a recommendation of a provider?
 
-M4: final tests, a privacy audit of the files and Git history, the full README and release preparation. Publishing needs separate approval.
+## 7. AI assistance
+
+Anthropic's Claude, through Claude Code, wrote the code, tests and documents, and ran the checks above. The owner set the requirements, made the design decisions and approved each milestone. No independent review by a third party is recorded here.
+
+## 8. Before publishing
+
+Publishing needs the owner's separate approval. After that: create the GitHub repository, push `main`, and confirm that GitHub Actions passes on both Python versions.
