@@ -239,3 +239,17 @@ def test_unexpected_error_leaves_nothing_behind(conn, write_csv, monkeypatch):
     with pytest.raises(RuntimeError):
         import_csv(conn, write_csv({}, {"fee_aed": "oops"}))
     assert all(not rows for rows in contents(conn).values())
+
+
+def test_figures_reported_by_the_source_are_kept_and_checked(conn, write_csv):
+    reported = {"reported_markup_pct": "-0.49", "reported_cost_pct": "1.5"}
+    assert import_csv(conn, write_csv({"fee_aed": "20", **reported})).inserted == 1
+    row = db.fetch_observations(conn, "manual").iloc[0]
+    assert (row["reported_markup_bp"], row["reported_cost_bp"]) == (-49, 150)
+
+    changed = write_csv({"fee_aed": "20", **reported, "reported_cost_pct": "1.6"}, name="b.csv")
+    issue = import_csv(conn, changed).issues[0]
+    assert (issue.code, issue.field) == ("conflict", "reported_cost_bp")
+    for bad in ("abc", "--1", "1.234", "101"):
+        result = import_csv(conn, write_csv({"reported_cost_pct": bad}, name="c.csv"))
+        assert result.issues[0].field == "reported_cost_pct"

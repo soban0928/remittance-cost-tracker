@@ -4,4 +4,4 @@ source_url = "https://datacatalog.worldbank.org/search/dataset/0037898/remittanc
 licence = "CC BY 4.0"
 retrieved_on = 2026-12-22
 attribution = "The World Bank, Remittance Prices Worldwide, available at http://remittanceprices.worldbank.org"
-notes = "Changed from the original: only UAE to Pakistan from the second quarter of 2016 and only providers in this project's registry; interbank rates rounded to 6 decimals; categories renamed. The World Bank does not endorse this project."
+notes = "Changed from the original: only UAE to Pakistan from the second quarter of 2016 and only prices with a disclosed fee and exchange rate; interbank rates rounded to 6 decimals and reported costs to 2; categories renamed. The World Bank does not endorse this project."

@@ -84,6 +84,11 @@ def annual_difference(monthly_amount: float, cost_low: float, cost_high: float) 
     return 12 * monthly_amount * (cost_high - cost_low)
 
 
+def annual_cost(monthly_amount: float, cost: float) -> float:
+    """AED per year of one cost fraction, for 12 equal monthly transfers."""
+    return annual_difference(monthly_amount, 0.0, cost)
+
+
 def _ratio(numerator: float | None, denominator: float | None) -> float | None:
     if numerator is None or denominator is None:
         return None

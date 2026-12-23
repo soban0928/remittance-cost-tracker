@@ -96,9 +96,9 @@ def test_observation_date_follows_dubai(seeded, stored, expected):
     assert seeded.execute("SELECT observed_on FROM observations").fetchone()[0] == expected
 
 
-def test_registry_has_twelve_real_and_twelve_fictional_providers(conn):
+def test_registry_has_twelve_fictional_providers_and_every_real_one(conn):
     providers = db.fetch_providers(conn)
-    assert providers["is_synthetic"].value_counts().to_dict() == {0: 12, 1: 12}
+    assert providers["is_synthetic"].value_counts().to_dict() == {0: 15, 1: 12}
     fictional = providers[providers["is_synthetic"] == 1]
     assert fictional["name"].str.startswith("Demo ").all()
     assert set(providers["category"]) == {
@@ -111,7 +111,7 @@ def test_registry_has_twelve_real_and_twelve_fictional_providers(conn):
 
 def test_initialise_can_be_repeated(conn):
     db.initialise(conn)
-    assert len(db.fetch_providers(conn)) == 24
+    assert len(db.fetch_providers(conn)) == 27
 
 
 def test_changed_registry_entry_is_reported(conn):
@@ -133,7 +133,7 @@ def test_foreign_or_outdated_databases_are_refused(tmp_path):
 
 def test_read_only_connection_cannot_write(conn, tmp_path):
     reader = db.connect(tmp_path / "test.db", read_only=True)
-    assert len(db.fetch_providers(reader)) == 24
+    assert len(db.fetch_providers(reader)) == 27
     with pytest.raises(sqlite3.OperationalError, match="readonly"):
         reader.execute("DELETE FROM providers")
     reader.close()
@@ -145,7 +145,7 @@ def test_transaction_undoes_everything_on_error(conn):
     with pytest.raises(RuntimeError), db.transaction(conn):
         conn.execute("DELETE FROM providers")
         raise RuntimeError
-    assert len(db.fetch_providers(conn)) == 24
+    assert len(db.fetch_providers(conn)) == 27
 
 
 def test_unknown_dataset_is_refused(conn):

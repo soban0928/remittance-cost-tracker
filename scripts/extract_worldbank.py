@@ -9,6 +9,9 @@ https://datacatalog.worldbank.org/search/dataset/0037898/remittance-prices-world
 
     uv run scripts/extract_worldbank.py PATH_TO_WORKBOOK
 
+Selection rule (docs/DATA_PROVENANCE.md, section 2): every UAE to Pakistan price from the second
+quarter of 2016 whose provider disclosed both its fee and its exchange rate, whoever it is.
+
 It takes about a minute. Nothing is downloaded. Rows left out are counted and printed.
 """
 
@@ -30,14 +33,17 @@ FIRMS = {
     "Al Fardan Exchange": "al_fardan",
     "DirectRemit (NBD)": "emirates_nbd",
     "Dubai Islamic Bank": "dubai_islamic",
+    "Ezremit": "ezremit",
     "GCC Exchange": "gcc_exchange",
     "Lari": "lari",
     "MoneyGram": "moneygram",
     "Transferwise": "wise",  # renamed, as the workbook notes
+    "UAE Exchange": "uae_exchange",
     "UBL Tezraftaar Cash": "ubl",
     "Wall St Exchange": "wall_street",
     "Western Union": "western_union",
     "Wise": "wise",
+    "WorldRemit": "worldremit",
 }
 PAYMENT = {
     "bank account transfer": "bank_account",
@@ -65,8 +71,8 @@ HEADER = [
     "payment_method",
     "delivery_method",
     "source_ref",
-    "published_margin_pct",
-    "published_total_pct",
+    "reported_markup_pct",
+    "reported_cost_pct",
 ]
 
 
@@ -86,10 +92,10 @@ def main() -> None:
         if values[source] != "ARE" or values[target] != "PAK":
             continue
         row = dict(zip(names, values, strict=False))
+        if row["firm"] not in FIRMS:
+            sys.exit(f"Unknown provider {row['firm']!r}: add it to FIRMS and providers.csv")
         for size in ("cc1", "cc2"):
-            if row["firm"] not in FIRMS:
-                left_out[f"provider not in registry: {row['firm']}"] += 1
-            elif str(row["transparent"]).lower() != "yes":
+            if str(row["transparent"]).lower() != "yes":
                 left_out["exchange rate not disclosed"] += 1
             elif row[f"{size} lcu fee"] in (None, "") or row[f"{size} lcu fx rate"] in (None, ""):
                 left_out["no price at this amount"] += 1
@@ -99,13 +105,8 @@ def main() -> None:
 
     with OUTPUT.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(HEADER[:12])
-        writer.writerows(item[:12] for item in output)
-    published = OUTPUT.parents[1] / "tests" / "worldbank_published.csv"
-    with published.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(("source_ref", "send_amount_aed", *HEADER[12:]))
-        writer.writerows((item[11], item[2], *item[12:]) for item in output)
+        writer.writerow(HEADER)
+        writer.writerows(output)
     print(f"{len(output)} quotes written")
     for reason, count in sorted(left_out.items()):
         print(f"  left out, {reason}: {count}")

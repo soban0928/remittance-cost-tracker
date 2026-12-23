@@ -64,6 +64,8 @@ CREATE TABLE observations (
   delivery_method TEXT NOT NULL CHECK (delivery_method IN
                     ('bank_deposit', 'cash_pickup', 'mobile_wallet')),
   source_ref      TEXT NOT NULL DEFAULT '',                   -- row id in the source, if any
+  reported_markup_bp INTEGER,                                 -- the source's own figures, in
+  reported_cost_bp   INTEGER,                                 -- hundredths of a % of principal
   CHECK (fee_mode = 'added' OR fee_fils IS NULL OR fee_fils < amount_fils),
   UNIQUE (provider_id, observed_at, amount_fils, fee_mode, payment_method, delivery_method),
   FOREIGN KEY (provider_id, is_synthetic)  REFERENCES providers (provider_id, is_synthetic),

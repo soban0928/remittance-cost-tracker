@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DATA_KINDS = ("synthetic", "survey", "manual")
 
 
@@ -133,7 +133,8 @@ def find_observation(conn: sqlite3.Connection, key: dict[str, object]) -> sqlite
     """Find a stored observation by its natural key, with its reference and source."""
     where = " AND ".join(f"o.{column} = ?" for column in key)
     return conn.execute(
-        "SELECT o.fee_fils, o.quoted_rate_e6, o.source_ref, r.rate_e6 AS reference_rate_e6, "
+        "SELECT o.fee_fils, o.quoted_rate_e6, o.source_ref, o.reported_markup_bp, "
+        "o.reported_cost_bp, r.rate_e6 AS reference_rate_e6, "
         "r.source_name AS reference_source, r.as_of AS reference_as_of, b.data_kind, "
         "b.source_name FROM observations o JOIN import_batches b USING (batch_id) "
         f"LEFT JOIN reference_rates r USING (reference_id) WHERE {where}",
@@ -149,7 +150,8 @@ def fetch_observations(conn: sqlite3.Connection, data_kind: str) -> pd.DataFrame
         conn,
         "SELECT o.observation_id, o.provider_id, p.name AS provider_name, p.category, "
         "o.observed_at, o.observed_on, o.amount_fils, o.fee_fils, o.fee_mode, o.quoted_rate_e6, "
-        "o.payment_method, o.delivery_method, o.source_ref, r.rate_e6 AS reference_rate_e6, "
+        "o.payment_method, o.delivery_method, o.source_ref, o.reported_markup_bp, "
+        "o.reported_cost_bp, r.rate_e6 AS reference_rate_e6, "
         "r.source_name AS reference_source, r.as_of AS reference_as_of, b.batch_id, b.data_kind, "
         "b.source_name, o.is_synthetic "
         "FROM observations o JOIN providers p USING (provider_id) "
@@ -157,7 +159,7 @@ def fetch_observations(conn: sqlite3.Connection, data_kind: str) -> pd.DataFrame
         "WHERE b.data_kind = ? ORDER BY o.observed_at, o.observation_id",
         (data_kind,),
     )
-    for column in ("fee_fils", "reference_rate_e6"):
+    for column in ("fee_fils", "reference_rate_e6", "reported_markup_bp", "reported_cost_bp"):
         frame[column] = frame[column].astype("Int64")
     return frame
 

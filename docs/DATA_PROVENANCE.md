@@ -1,6 +1,6 @@
 # Data provenance and conventions
 
-**Status:** implemented in M1.
+**Status:** implemented in M1, with the selection rule revised in M3.
 
 ## 1. The central problem
 
@@ -9,7 +9,7 @@
 | Dataset | Content | Frequency | Status |
 |---|---|---|---|
 | `synthetic` | Generated quotes for 12 fictional providers | Daily, 181 days | 4,258 quotes, generated on request |
-| `survey` | World Bank survey of this corridor, real providers | Quarterly | 1,116 quotes, in the repository |
+| `survey` | World Bank survey of this corridor, real providers | Quarterly | 1,255 quotes, in the repository |
 | `manual` | Quotes the owner records by hand from public pages | As collected | Supported, empty |
 
 ## 2. World Bank extract
@@ -22,41 +22,54 @@
 | SHA-256 | `f1d7265b1856d61812c158d3d03fae686dbff58735deabe016a6bfe23482d2a8` |
 | Licence | [CC BY 4.0](https://datacatalog.worldbank.org/public-licenses?fragment=cc). Copying, changing and redistributing are allowed with credit and a note of changes |
 | Other terms | The workbook prescribes the attribution above and forbids implying endorsement or using World Bank logos. It points to a list of restricted data. [That page](https://data.worldbank.org/restricted-data) now says any restrictions are in each dataset's metadata, and this dataset's metadata lists none |
-| Extract | 1,116 quotes from 37 quarters, second quarter of 2016 to third quarter of 2025, at AED 735 and AED 1,835 |
+| Extract | 1,255 quotes by 14 providers from 37 quarters, second quarter of 2016 to third quarter of 2025, at AED 735 and AED 1,835 |
 
-**What was read from each column:** `cc1` and `cc2` amount, fee and exchange rate; `inter lcu bank fx` as the reference rate; `date`; payment instrument; pickup method; and the row `id`, kept as `source_ref`. The workbook describes `date` as the day the information was collected. It gives no times, so none are stored.
+**Selection rule.** Every price in the workbook that meets all of these is kept, whichever provider it belongs to:
+
+1. It is for UAE to Pakistan.
+2. It is on the sheet that starts in the second quarter of 2016. The older sheet (229 entries, 2011 to the first quarter of 2016) does not record payment and pickup methods separately, so its services cannot be matched to later ones.
+3. The provider disclosed its exchange rate.
+4. The survey gives a fee and a rate at that amount.
+
+Of 1,266 prices (633 entries at two amounts), 1,255 qualify. The 11 left out are 2 where Ezremit did not disclose its rate and 9 WorldRemit prices missing at AED 1,835. The script stops if it meets a provider it does not know, so none can be dropped silently.
+
+**What was read from each column:** `cc1` and `cc2` amount, fee and exchange rate; `inter lcu bank fx` as the reference rate; `date`; payment instrument; pickup method; the published margin and total cost; and the row `id`, kept as `source_ref`. The workbook describes `date` as the day the information was collected. It gives no times, so none are stored.
 
 **Fees are recorded as added to the principal.** The workbook does not say this in words. It follows from the published totals, which equal fee / amount + margin in every row.
 
 **Changes made:**
 
-- Only UAE to Pakistan, and only the 12 registry providers. This leaves out 150 of 1,266 entries: UAE Exchange 96, WorldRemit 44 and Ezremit 10. Nothing from the 12 providers was left out.
+- Only the prices that meet the selection rule.
 - Transferwise is stored as Wise, the renaming the workbook itself notes.
 - Combined payment options such as "Bank account transfer,Debit/credit card" become `multiple`.
-- Interbank rates are rounded to 6 decimals.
+- Interbank rates are rounded to 6 decimals and reported costs to 2.
+
+**Reported costs and benchmarks.** Each cost was measured by the World Bank against the interbank rate it recorded with that quote. Within one quarter these rates can differ, by up to 11 values. The reported costs are kept as they are and shown as such, not recalculated against a common rate, and they are not ranked when the rates differ ([MATHEMATICS.md](MATHEMATICS.md), section 4).
 
 **Limits of this data:**
 
 - It is a snapshot of a few days each quarter. **It is not daily data and does not provide six months of daily coverage.**
 - The source has no second quarter of 2025 for this corridor.
-- Because providers were left out, averages from the extract are not the World Bank's published averages.
+- Averages from the extract are not the World Bank's published averages, which it calculates its own way.
 - The survey notes that some low or negative costs may come from promotions.
 - Three Al Fardan cash surveys (third quarter of 2021 to first quarter of 2022) show rates about 21% below the interbank rate. They may be errors in the source. They are stored unchanged, flagged as implausible and kept out of rankings and medians.
 
-`scripts/extract_worldbank.py` rebuilds the extract. `tests/worldbank_published.csv` holds the published margins and totals under the same licence, for testing only.
+`scripts/extract_worldbank.py` rebuilds the extract.
 
 **Other source considered.** The State Bank of Pakistan publishes daily AED rates, but its sheets and reuse terms could not be read automatically. It is not used. A person should check the terms before using it for manual quotes.
 
 ## 3. Provider registry
 
-**Real providers.** The first 11 appear on the World Bank corridor page above. Remitly has its own UAE to Pakistan page. Listing is not endorsement, and Remitly has no observations, because the survey does not cover it in this corridor.
+**Real providers.** 14 of the 15 appear in the World Bank extract. Remitly has its own page on that site for this corridor. Listing is not endorsement, and Remitly has no observations, because the survey does not cover it in this corridor.
 
 | Category | Providers |
 |---|---|
 | Bank (3) | Emirates NBD (DirectRemit), Dubai Islamic Bank, UBL (Tezraftaar) |
-| Exchange house (5) | Al Ansari Exchange, Al Fardan Exchange, Wall Street Exchange, GCC Exchange, Lari Exchange |
-| Money transfer operator (2) | Western Union, MoneyGram |
-| App (2) | Wise, Remitly |
+| Exchange house (6) | Al Ansari Exchange, Al Fardan Exchange, Wall Street Exchange, GCC Exchange, Lari Exchange, UAE Exchange |
+| Money transfer operator (3) | Western Union, MoneyGram, Ezremit |
+| App (3) | Wise, WorldRemit, Remitly |
+
+The World Bank uses only "Bank" and "Money Transfer Operator". The finer categories are this project's own.
 
 Money transfer operators are a fourth category because Western Union and MoneyGram are none of the three requested types (D4).
 
@@ -77,7 +90,7 @@ Conclusions about actual providers cannot be drawn from it.
 
 ## 5. CSV format
 
-UTF-8, comma-separated, with exactly these headers in any order. Blank lines are ignored:
+UTF-8, comma-separated, with these headers in any order. Blank lines are ignored:
 
 | Column | Rule |
 |---|---|
@@ -92,6 +105,7 @@ UTF-8, comma-separated, with exactly these headers in any order. Blank lines are
 | `payment_method` | `cash`, `bank_account`, `debit_card`, `credit_card`, `multiple` or `unknown` |
 | `delivery_method` | `bank_deposit`, `cash_pickup` or `mobile_wallet` |
 | `source_ref` | Row identifier in the original source, or blank |
+| `reported_markup_pct`, `reported_cost_pct` | Optional columns: the markup and total cost the source itself reported, as a percentage of the principal. May be negative; at most 2 decimals |
 
 `payment_method` is an addition to the brief. In the World Bank data Wise appears twice at different fees (AED 36.60 and 39.34), and without a payment column such rows can look like conflicting duplicates (D6).
 
@@ -115,9 +129,9 @@ Otherwise valid rows are kept and each bad row is recorded in `quality_issues` w
 | `missing_reference` | No reference rate | No markup or total cost; not ranked |
 | `expired_reference` | Reference too old (below) | No markup or total cost; not ranked |
 | `implausible_rate` | Quoted rate more than 10% from the reference | Cost shown, but not ranked and not in medians |
-| `stale_reference` | Reference older than 24 hours but still within the carry limit | Ranked and charted with a warning; not in medians |
+| `stale_reference` | Reference older than 24 hours but still within the carry limit | Shown with a warning, apart from the headline comparison; charted as a hollow point; not in medians |
 | `date_only_reference` | The quote or the reference has a date but no time | Shown with a warning, because the order within the day is unknown |
-| `stale_quote` | A daily comparison uses a quote from 1 to 3 days before the chosen date | Ranked with a warning; older quotes count as missing |
+| `stale_quote` | A daily comparison uses a quote from 1 to 3 days before the chosen date | Shown with a warning, apart from the headline comparison; older quotes count as missing |
 | `different_amount_basis` | Stated at the chosen amount, but on the other basis | Not ranked (MATHEMATICS section 4) |
 
 **Age of a reference rate (D8):**

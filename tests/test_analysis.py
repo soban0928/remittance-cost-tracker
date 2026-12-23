@@ -61,7 +61,7 @@ def test_ranking_at_a_fixed_budget(costed):
         {"provider_id": "lari", "fee_aed": "0", "quoted_rate": "80.40"},  # -5.00
         {"provider_id": "remitly", "fee_aed": "11", "quoted_rate": "80"},  # 11.00, a tie
     )
-    ranked, excluded = compare(frame, 1000, "outlay", DAY, DAY)
+    ranked, _, excluded = compare(frame, 1000, "outlay", DAY, DAY)
     assert ranked["provider_id"].tolist() == ["lari", "remitly", "ubl", "wise"]
     assert ranked["rank"].tolist() == [1, 2, 2, 4]
     assert ranked["total_cost"].tolist() == pytest.approx([-5, 11, 11, 47])
@@ -72,15 +72,15 @@ def test_ranking_at_a_fixed_budget(costed):
 def test_fees_are_never_carried_to_another_amount_or_convention(costed):
     """'1,000 plus a fee of 20' is an outlay of 1,020, and is compared only as that."""
     frame = costed({}, {"provider_id": "ubl", "fee_mode": "added"})
-    ranked, excluded = compare(frame, 1000, "outlay", DAY, DAY)
+    ranked, _, excluded = compare(frame, 1000, "outlay", DAY, DAY)
     assert ranked["provider_id"].tolist() == ["wise"]
     assert reasons(excluded) == {"ubl": "different_amount_basis"}
 
-    ranked, excluded = compare(frame, 1000, "principal", DAY, DAY)
+    ranked, _, excluded = compare(frame, 1000, "principal", DAY, DAY)
     assert ranked["provider_id"].tolist() == ["ubl"]
     assert reasons(excluded) == {"wise": "different_amount_basis"}
 
-    ranked, _ = compare(frame, 1020, "outlay", DAY, DAY)
+    ranked, _, _ = compare(frame, 1020, "outlay", DAY, DAY)
     assert ranked["provider_id"].tolist() == ["ubl"]
     assert comparable_amounts(frame, "outlay") == [1000, 1020]
     assert comparable_amounts(frame, "principal") == [980, 1000]
@@ -96,7 +96,7 @@ def test_unusable_quotes_are_listed_with_the_reason(costed):
         {"provider_id": "moneygram", "quoted_rate": "7.92"},
         {"provider_id": "al_ansari", **at("2025-12-01")},
     )
-    ranked, excluded = compare_on(frame, 1000, "outlay", DAY)
+    ranked, _, excluded = compare_on(frame, 1000, "outlay", DAY)
     assert ranked["provider_id"].tolist() == ["wise"]
     assert reasons(excluded) == {
         "ubl": "missing_fee",
@@ -140,14 +140,14 @@ def test_last_usable_quote_of_the_period_is_ranked(costed):
         {**at(DAY, 12), "fee_aed": "10"},
         {**at(DAY, 15), "fee_aed": ""},
     )
-    ranked, excluded = compare(frame, 1000, "outlay", DAY, DAY)
+    ranked, _, excluded = compare(frame, 1000, "outlay", DAY, DAY)
     assert ranked["fee"].tolist() == [10]
     assert excluded["reason"].tolist() == ["missing_fee"]  # the newer, unusable quote is shown
 
 
 def test_superseded_faulty_quote_is_not_listed(costed):
     frame = costed({**at(DAY, 9), "fee_aed": ""}, at(DAY, 12))
-    ranked, excluded = compare(frame, 1000, "outlay", DAY, DAY)
+    ranked, _, excluded = compare(frame, 1000, "outlay", DAY, DAY)
     assert len(ranked) == 1
     assert excluded.empty
 
@@ -156,16 +156,45 @@ def test_superseded_faulty_quote_is_not_listed(costed):
     ("day", "count", "warned"), [(DAY, 1, False), ("2026-01-08", 1, True), ("2026-01-09", 0, False)]
 )
 def test_old_quotes_are_marked_then_dropped(costed, day, count, warned):
-    ranked, excluded = compare_on(costed({}), 1000, "outlay", day)
-    assert len(ranked) == count
-    assert any("stale_quote" in warnings for warnings in ranked["warnings"]) is warned
+    ranked, stale, excluded = compare_on(costed({}), 1000, "outlay", day)
+    assert len(ranked) + len(stale) == count
+    assert len(stale) == warned
+    assert all("stale_quote" in warnings for warnings in stale["warnings"])
     assert len(excluded) == 1 - count
+
+
+def test_stale_reference_is_visible_but_never_ranked(costed):
+    frame = costed(
+        {"provider_id": "wise", "fee_aed": "0", "reference_as_of": "2026-01-02T09:00:00+04:00"},
+        {"provider_id": "ubl", "fee_aed": "30"},
+    )
+    ranked, stale, excluded = compare_on(frame, 1000, "outlay", DAY)
+    assert (ranked["provider_id"].tolist(), ranked["rank"].tolist()) == (["ubl"], [1])
+    assert stale["provider_id"].tolist() == ["wise"]  # cheaper, but not in the headline
+    assert stale["warnings"].tolist() == [("stale_reference",)]
+    assert stale["total_cost"].tolist() == pytest.approx([10])
+    assert "rank" not in stale
+    assert excluded.empty
+
+
+def test_different_benchmarks_are_ordered_but_not_ranked(costed):
+    frame = costed(
+        {"provider_id": "wise", "fee_aed": "0"},  # 0.8 / 80 = 1.00%
+        {"provider_id": "ubl", "fee_aed": "0", "reference_rate": "79.6", "reference_source": "B"},
+    )
+    result = compare_on(frame, 1000, "outlay", DAY)
+    assert result.headline["provider_id"].tolist() == ["ubl", "wise"]  # 0.50% and 1.00%
+    # The recipient would get the same from both, which is why no rank is given.
+    assert result.headline["recipient_amount"].nunique() == 1
+    assert not result.like_for_like
+    assert result.headline["rank"].isna().all()
+    assert result.benchmarks["reference_rate_e6"].tolist() == [79_600_000, 80_000_000]
 
 
 def test_filters_by_method(costed):
     frame = costed({}, {"payment_method": "debit_card", "delivery_method": "bank_deposit"})
     for filters in ({"payment_method": "cash"}, {"delivery_method": "cash_pickup"}):
-        ranked, excluded = compare(frame, 1000, "outlay", DAY, DAY, **filters)
+        ranked, _, excluded = compare(frame, 1000, "outlay", DAY, DAY, **filters)
         assert ranked["payment_method"].tolist() == ["cash"]
         assert excluded.empty
 
@@ -233,7 +262,7 @@ def test_survey_stays_quarterly(costed):
     assert len(points[points["provider_id"] == "ubl"]) == 1  # not "missing" before it joined
 
     # Different collection days in one quarter are compared, each with its own date.
-    ranked, _ = compare_on(frame, 1000, "principal", "2025-09-30")
+    ranked, _, _ = compare_on(frame, 1000, "principal", "2025-09-30")
     assert set(ranked["observed_on"]) == {"2025-08-20", "2025-08-15"}
     assert ranked["cost_to_principal"].tolist() == pytest.approx([0.03, 0.03])
 
@@ -258,9 +287,10 @@ def test_trend_with_only_unusable_quotes_has_no_median(costed):
 
 def test_empty_dataset_gives_empty_results(conn):
     frame = add_costs(db.fetch_observations(conn, "manual"))
-    ranked, excluded = compare_on(frame, 1000, "outlay", DAY)
+    ranked, _, excluded = compare_on(frame, 1000, "outlay", DAY)
     assert ranked.empty
     assert excluded.empty
+    assert compare_on(frame, 1000, "outlay", DAY).like_for_like
     assert trend(frame, 1000, "outlay", DAY, DAY).empty
     assert comparable_amounts(frame, "outlay") == []
     assert quality_counts(frame, db.fetch_issues(conn, "manual")).empty

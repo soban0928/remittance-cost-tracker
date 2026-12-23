@@ -27,6 +27,8 @@ COLUMNS = (
     "delivery_method",
     "source_ref",
 )
+# What the source itself says the cost is, as a percentage of the principal. Kept unchanged.
+OPTIONAL_COLUMNS = ("reported_markup_pct", "reported_cost_pct")
 FEE_MODES = ("added", "deducted")
 PAYMENT_METHODS = ("cash", "bank_account", "debit_card", "credit_card", "multiple", "unknown")
 DELIVERY_METHODS = ("bank_deposit", "cash_pickup", "mobile_wallet")
@@ -35,6 +37,7 @@ META_OPTIONAL = ("attribution", "notes")
 
 MAX_AMOUNT_FILS = 1_000_000 * 100
 MAX_RATE_E6 = 10_000 * 1_000_000
+MAX_REPORTED_BP = 100 * 100
 
 _NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -87,6 +90,8 @@ class Row:
     quoted_rate_e6: int
     reference: tuple[str, str, int] | None  # source, as_of, rate_e6
     source_ref: str
+    reported_markup_bp: int | None = None
+    reported_cost_bp: int | None = None
 
 
 def import_csv(conn: sqlite3.Connection, path: Path) -> ImportResult:
@@ -199,10 +204,10 @@ def _read_rows(content: bytes, name: str) -> list[tuple[int, dict[str, str] | No
     reader = csv.reader(io.StringIO(text, newline=""), strict=True)
     try:
         header = [cell.strip() for cell in next(reader, [])]
-        if sorted(header) != sorted(COLUMNS):
-            missing = sorted(set(COLUMNS) - set(header))
-            unknown = sorted(set(header) - set(COLUMNS))
-            repeated = sorted({cell for cell in header if header.count(cell) > 1})
+        missing = sorted(set(COLUMNS) - set(header))
+        unknown = sorted(set(header) - set(COLUMNS + OPTIONAL_COLUMNS))
+        repeated = sorted({cell for cell in header if header.count(cell) > 1})
+        if missing or unknown or repeated:
             raise ImportFileError(
                 f"{name} has wrong headers: missing {missing}, unknown {unknown}, "
                 f"repeated {repeated}"
@@ -251,6 +256,8 @@ def parse_row(cells: dict[str, str] | None, retrieved_on: date) -> Row:
         quoted_rate_e6=quoted,
         reference=_reference(cells, observed_at),
         source_ref=cells["source_ref"],
+        reported_markup_bp=_reported(cells, "reported_markup_pct"),
+        reported_cost_bp=_reported(cells, "reported_cost_pct"),
     )
 
 
@@ -268,6 +275,13 @@ def _reference(cells: dict[str, str], observed_at: str) -> tuple[str, str, int] 
     if reference_age(observed_at, as_of).status == "future":
         raise RowError("future_reference", "reference_as_of", f"{as_of} is after {observed_at}")
     return cells["reference_source"], as_of, rate
+
+
+def _reported(cells: dict[str, str], name: str) -> int | None:
+    """Read an optional percentage, which may be negative, in hundredths of a percent."""
+    text = cells.get(name, "")
+    value = _number({name: text.removeprefix("-")}, name, 2, MAX_REPORTED_BP, allow_zero=True)
+    return -value if value is not None and text.startswith("-") else value
 
 
 def _number(
@@ -349,6 +363,8 @@ def _store(
             "reference_source": source,
             "reference_as_of": as_of,
             "source_ref": row.source_ref,
+            "reported_markup_bp": row.reported_markup_bp,
+            "reported_cost_bp": row.reported_cost_bp,
             "data_kind": meta["data_kind"],
             "source_name": meta["source_name"],
         }
@@ -372,6 +388,8 @@ def _store(
             "fee_fils": row.fee_fils,
             "quoted_rate_e6": row.quoted_rate_e6,
             "source_ref": row.source_ref,
+            "reported_markup_bp": row.reported_markup_bp,
+            "reported_cost_bp": row.reported_cost_bp,
         },
     )
     return True

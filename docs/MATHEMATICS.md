@@ -67,7 +67,16 @@ A comparison fixes the dataset, the period and one **comparable amount**, on one
 
 **Nothing is scaled between amounts either.** In the World Bank data for the third quarter of 2025, Wise charged AED 36.60 on 735 but AED 78.61 on 1,835 by debit card.
 
-On the outlay basis every sender pays the same. If all quotes also share one reference rate, the lowest cost is the highest recipient amount. If their reference rates differ, the two orders can differ, because cost is measured against each quote's own reference.
+**Ranks need one benchmark.** On the outlay basis every sender pays the same. If all quotes also share one reference rate, the lowest cost is the highest recipient amount. If their reference rates differ, the two orders can differ, because cost is measured against each quote's own reference.
+
+| Hypothetical, no fee, outlay AED 1,000 | Quoted rate | Reference rate | Cost | Recipient gets |
+|---|---|---|---|---|
+| Quote 1 | 79.20 | 80.00 | 1.00% | 79,200 PKR |
+| Quote 2 | 79.20 | 79.60 | 0.50% | 79,200 PKR |
+
+The recipient gets the same, yet one cost is half the other. So when reference rates differ, costs are listed in order but **not ranked**, and are described as not strictly like for like. Nothing is recalculated against a common rate: survey costs stay as the World Bank reported them. In the extract, 38 of 74 comparisons (37 quarters at two amounts) have one benchmark, and 36 have several.
+
+**A headline comparison uses only fresh costs.** Stale ones are shown apart, with a warning and without a rank.
 
 ## 5. Trends and annual difference
 

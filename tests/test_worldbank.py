@@ -1,10 +1,8 @@
 """Independent check: published World Bank results that this project did not calculate."""
 
-import csv
-
 import pytest
 
-from conftest import ROOT, WORLD_BANK
+from conftest import WORLD_BANK
 from remitcost import db
 from remitcost.analysis import add_costs, compare_on, trend
 from remitcost.ingest import import_csv
@@ -13,32 +11,26 @@ from remitcost.ingest import import_csv
 @pytest.fixture
 def survey(conn):
     result = import_csv(conn, WORLD_BANK)
-    assert (result.inserted, result.duplicate, result.rejected) == (1116, 0, 0)
+    assert (result.inserted, result.duplicate, result.rejected) == (1255, 0, 0)
     return add_costs(db.fetch_observations(conn, "survey"))
 
 
-def test_every_published_margin_and_total_is_reproduced(survey):
-    with (ROOT / "tests" / "worldbank_published.csv").open(encoding="utf-8") as handle:
-        published = {
-            (r["source_ref"], float(r["send_amount_aed"])): r for r in csv.DictReader(handle)
-        }
-    assert len(published) == len(survey) == 1116
+def test_every_reported_margin_and_total_is_reproduced(survey):
+    """The reported figures come from the World Bank. This project did not calculate them."""
+    assert survey[["reported_markup_bp", "reported_cost_bp"]].notna().all(axis=None)
     for row in survey.itertuples():
-        expected = published[row.source_ref, row.amount_fils / 100]
         # Published figures are rounded to 0.01 (so 0.005 either way), and the survey's own rates
         # to about 4 decimals (up to 0.0002 more). The total adds two rounded parts.
-        assert row.markup_rate * 100 == pytest.approx(
-            float(expected["published_margin_pct"]), abs=0.0052
-        )
+        assert row.markup_rate * 100 == pytest.approx(row.reported_markup_bp / 100, abs=0.0052)
         assert (row.fee / row.principal + row.markup_rate) * 100 == pytest.approx(
-            float(expected["published_total_pct"]), abs=0.0101
+            row.reported_cost_bp / 100, abs=0.0101
         )
         assert row.cost_to_principal == pytest.approx(row.fee / row.principal + row.markup_rate)
 
 
 def test_example_e6(survey):
     """Third quarter of 2025, AED 735, as printed on the World Bank corridor page."""
-    ranked, _ = compare_on(survey, 735, "principal", "2025-08-22")
+    ranked, _, _ = compare_on(survey, 735, "principal", "2025-08-22")
     assert len(ranked) == 17
     totals = {
         (r.provider_id, r.payment_method): (round(100 * r.cost_to_principal, 2), r.total_cost)
@@ -54,6 +46,23 @@ def test_example_e6(survey):
         assert totals[service][0] == pytest.approx(percent, abs=0.001)
         # The page multiplies a rounded margin by 735, so it can differ by 0.04.
         assert totals[service][1] == pytest.approx(dirhams, abs=0.04)
+
+
+def test_quarter_with_several_interbank_rates_is_not_ranked(survey):
+    several = compare_on(survey, 735, "principal", "2025-08-22")
+    assert not several.like_for_like
+    assert len(several.benchmarks) > 1
+    assert several.headline["rank"].isna().all()
+    one = compare_on(survey, 735, "principal", "2016-05-12")
+    assert one.like_for_like
+    assert one.headline["rank"].notna().all()
+
+
+def test_every_eligible_provider_is_kept(survey):
+    """The selection rule has no limit on the number of providers."""
+    counts = survey["provider_id"].value_counts()
+    assert len(counts) == 14
+    assert counts[["uae_exchange", "worldremit", "ezremit"]].tolist() == [96, 35, 8]
 
 
 def test_fee_changes_with_the_amount(survey):
@@ -94,4 +103,4 @@ def test_licence_and_required_attribution_are_stored(conn, survey):
         "available at http://remittanceprices.worldbank.org"
     )
     assert "Changed from the original" in batch["notes"]
-    assert (batch["rows_read"], batch["rows_inserted"]) == (1116, 1116)
+    assert (batch["rows_read"], batch["rows_inserted"]) == (1255, 1255)

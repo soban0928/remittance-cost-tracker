@@ -6,6 +6,7 @@ Nothing here reads the database, fills a gap or converts a quote to another amou
 
 from collections.abc import Iterable
 from datetime import date, timedelta
+from typing import NamedTuple
 
 import pandas as pd
 
@@ -21,6 +22,7 @@ COST_COLUMNS = list(Cost.__dataclass_fields__)
 BLOCKING = ("missing_fee", "missing_reference", "expired_reference", "implausible_rate")
 # Warnings that travel with a usable quote.
 WARNINGS = ("stale_reference", "date_only_reference", "stale_quote")
+STALE = frozenset({"stale_reference", "stale_quote"})  # shown, but never in a headline
 
 
 def add_costs(observations: pd.DataFrame) -> pd.DataFrame:
@@ -73,10 +75,54 @@ def _evaluate(row) -> tuple:
     return (*values, principal, outlay, status, hours, blocked_by, tuple(warnings))
 
 
+def stated_amounts(costed: pd.DataFrame) -> pd.DataFrame:
+    """The amounts quotes were given for, each with the basis that its fee convention implies."""
+    basis = costed["fee_mode"].map({"added": "principal", "deducted": "outlay"})
+    keys = pd.DataFrame({"basis": basis, "amount": costed["amount_fils"] / 100})
+    return (
+        keys.value_counts(sort=False)
+        .rename("observations")
+        .reset_index()
+        .sort_values(["basis", "amount"], ignore_index=True)
+    )
+
+
+def usability(costed: pd.DataFrame) -> dict[str, int]:
+    """Split a dataset by what its quotes can be used for. The last three add up to the first."""
+    usable = costed["blocked_by"] == ""
+    fresh = usable & (costed["reference_status"] == "fresh")
+    return {
+        "observations": len(costed),
+        "fresh": int(fresh.sum()),
+        "stale": int((usable & ~fresh).sum()),
+        "unusable": int((~usable).sum()),
+    }
+
+
 def comparable_amounts(costed: pd.DataFrame, basis: str) -> list[float]:
     """AED amounts for which this basis has at least one quote."""
     fils = costed[_basis_column(basis)].dropna().unique()
     return [int(value) / 100 for value in sorted(fils)]
+
+
+class Comparison(NamedTuple):
+    """Services at one amount in one period. Every table names its reason for being apart."""
+
+    headline: pd.DataFrame  # fresh, ordered by cost; ``rank`` is empty unless like for like
+    stale: pd.DataFrame  # usable, but the quote or its reference rate is old: never ranked
+    excluded: pd.DataFrame  # no usable cost, or not comparable
+
+    @property
+    def benchmarks(self) -> pd.DataFrame:
+        """The reference rates behind the headline costs, and how many costs use each."""
+        keys = ["reference_source", "reference_rate_e6"]
+        counts = self.headline.groupby(keys, sort=True).size()
+        return counts.rename("quotes").reset_index()
+
+    @property
+    def like_for_like(self) -> bool:
+        """Costs share one yardstick only if they share one reference rate."""
+        return len(self.benchmarks) <= 1
 
 
 def compare(
@@ -86,14 +132,15 @@ def compare(
     start: str,
     end: str,
     *,
+    current_from: str | None = None,
     payment_method: str | None = None,
     delivery_method: str | None = None,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Rank services by cost at one comparable amount within a period (dates inclusive).
+) -> Comparison:
+    """Compare services by cost at one comparable amount within a period (dates inclusive).
 
-    Uses each service's last usable quote. Returns the ranking and every quote or service left
-    out, with the reason. A quote stated at this amount on the other basis is left out, because
-    converting it would assume a fee that was not observed.
+    Uses each service's last usable quote. A quote stated at this amount on the other basis is
+    left out, because converting it would assume a fee that was not observed. Quotes observed
+    before ``current_from`` count as stale.
     """
     column = _basis_column(basis)
     fils = _to_fils(amount)
@@ -110,23 +157,45 @@ def compare(
     in_period = chosen["observed_on"].between(start, end)
 
     usable = chosen[matches & in_period & (chosen["blocked_by"] == "")]
-    ranked = (
+    latest = (
         usable.sort_values(["observed_at", "observation_id"], kind="stable")
         .groupby(SERVICE, sort=False)
         .tail(1)
         .copy()
     )
+    old = latest["observed_on"] < (current_from or start)
+    latest["warnings"] = [
+        (*warnings, "stale_quote") if is_old else warnings
+        for warnings, is_old in zip(latest["warnings"], old, strict=True)
+    ]
     # Costs equal to a millionth of a dirham share a rank.
-    ranked["rank"] = ranked["total_cost"].round(6).rank(method="min").astype("int64")
-    ranked = ranked.sort_values(["rank", *SERVICE], kind="stable").reset_index(drop=True)
+    latest["rounded"] = latest["total_cost"].round(6)
+    latest = latest.sort_values(["rounded", *SERVICE], kind="stable")
+    is_stale = latest["warnings"].map(lambda names: not STALE.isdisjoint(names)).astype(bool)
+    headline = latest[~is_stale].reset_index(drop=True)
+    stale = latest[is_stale].drop(columns="rounded").reset_index(drop=True)
+    headline["rank"] = headline.pop("rounded").rank(method="min").astype("Int64")
+    result = Comparison(headline, stale, _left_out(chosen, latest, matches, stated, in_period))
+    if not result.like_for_like:
+        headline["rank"] = pd.NA
+    return result
 
+
+def _left_out(
+    chosen: pd.DataFrame,
+    latest: pd.DataFrame,
+    matches: pd.Series,
+    stated: pd.Series,
+    in_period: pd.Series,
+) -> pd.DataFrame:
+    """List each unusable or incomparable quote, and each service with no quote, with a reason."""
     left_out = chosen[in_period & (matches | stated)]
     left_out = left_out[(left_out["blocked_by"] != "") | ~matches[left_out.index]].copy()
     # An older unusable quote no longer matters once the service has a newer usable one.
-    ranked_at = ranked.set_index(SERVICE)["observed_at"].to_dict()
+    used_at = latest.set_index(SERVICE)["observed_at"].to_dict()
     services = left_out[SERVICE].itertuples(index=False, name=None)
     current = [
-        when >= ranked_at.get(service, "")
+        when >= used_at.get(service, "")
         for service, when in zip(services, left_out["observed_at"], strict=True)
     ]
     left_out = left_out[pd.Series(current, index=left_out.index, dtype=bool)].copy()
@@ -143,25 +212,26 @@ def compare(
         [*left_out[columns].itertuples(index=False), *absent[columns].itertuples(index=False)],
         columns=columns,
     )
-    return ranked, excluded.sort_values(["reason", *SERVICE], ignore_index=True)
+    return excluded.sort_values(["reason", *SERVICE], ignore_index=True)
 
 
 def compare_on(
     costed: pd.DataFrame, amount: float, basis: str, day: str, **filters: str | None
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+) -> Comparison:
     """Compare on a date (daily or irregular data) or in its calendar quarter (survey data).
 
-    Daily comparisons may use a quote up to three days old, with a warning.
+    A daily comparison also shows quotes up to three days old, apart from the headline.
     """
+    start, end = comparison_period(costed, day)
+    current_from = start if _frequency(costed) == "quarterly" else day
+    return compare(costed, amount, basis, start, end, current_from=current_from, **filters)
+
+
+def comparison_period(costed: pd.DataFrame, day: str) -> tuple[str, str]:
+    """The dates whose quotes a comparison on this day may show."""
     if _frequency(costed) == "quarterly":
-        return compare(costed, amount, basis, *quarter_bounds(day), **filters)
-    start = (date.fromisoformat(day) - timedelta(days=STALE_QUOTE_DAYS)).isoformat()
-    ranked, excluded = compare(costed, amount, basis, start, day, **filters)
-    ranked["warnings"] = [
-        (*warnings, "stale_quote") if observed_on < day else warnings
-        for warnings, observed_on in zip(ranked["warnings"], ranked["observed_on"], strict=True)
-    ]
-    return ranked, excluded
+        return quarter_bounds(day)
+    return (date.fromisoformat(day) - timedelta(days=STALE_QUOTE_DAYS)).isoformat(), day
 
 
 def trend(costed: pd.DataFrame, amount: float, basis: str, start: str, end: str) -> pd.DataFrame:
@@ -205,7 +275,8 @@ def trend(costed: pd.DataFrame, amount: float, basis: str, start: str, end: str)
             costed.drop_duplicates("provider_id").set_index("provider_id")["provider_name"]
         )
     keep = [*SERVICE, "provider_name", "period", "status", "blocked_by", "observed_on"]
-    keep += ["quoted_rate_e6", "reference_rate_e6", "reference_status", *COST_COLUMNS]
+    keep += ["quoted_rate_e6", "reference_rate_e6", "reference_status"]
+    keep += ["reported_cost_bp", "warnings", *COST_COLUMNS]
     return last[keep].sort_values([*SERVICE, "period"], ignore_index=True)
 
 
@@ -266,6 +337,11 @@ def period_of(day: str, frequency: str) -> str:
     if frequency != "quarterly":
         return day
     return f"{day[:4]}-Q{(int(day[5:7]) + 2) // 3}"
+
+
+def period_start(period: str) -> str:
+    """The first date of a period named by ``period_of``."""
+    return quarter_bounds(period)[0] if "Q" in period else period
 
 
 def quarter_bounds(day: str) -> tuple[str, str]:

@@ -1,6 +1,6 @@
 # Specification
 
-**Status:** approved on 2026-12-22 with amendments to D5, D7, D8 and D10, which are included here.
+**Status:** approved on 2026-12-22 with amendments to D5, D7, D8 and D10, which are included here. Three further clarifications were made on 2026-12-23, when M1 and M2 were approved: stale costs stay out of headline comparisons, reported survey costs are kept with their own benchmarks, and the genuine data has no limit on the number of providers.
 
 Related documents: [MATHEMATICS.md](MATHEMATICS.md) (formulas and worked examples), [ARCHITECTURE.md](ARCHITECTURE.md) (schema, modules, API, dashboard), [DATA_PROVENANCE.md](DATA_PROVENANCE.md) (sources, CSV format, quality rules). Decisions (D1, D2, …) are listed in [REVIEW_HANDOFF.md](../REVIEW_HANDOFF.md).
 
@@ -39,13 +39,13 @@ These take priority over every feature.
 
 ## 4. Functional requirements
 
-- **F1. Registry.** 12 real providers across banks, exchange houses, money transfer operators and apps, plus 12 fictional ones for the demonstration.
+- **F1. Registry.** 12 fictional providers for the demonstration, and every real provider that the genuine data needs: 15 today, across banks, exchange houses, money transfer operators and apps.
 - **F2. Import.** Load a CSV and its provenance file in one transaction. Report rows inserted, duplicated and rejected, with a reason for each rejection. Importing the same file again changes nothing.
 - **F3. Demonstration data.** One command generates 181 days (1 January to 30 June 2026) for 12 fictional providers at two amounts, from a fixed seed: 4,258 quotes, after deliberate gaps.
 - **F4. Costs.** For each observation: fee, FX markup, total cost, cost as a percentage of the principal and of the sender's total expenditure, effective rate and recipient amount.
-- **F5. Comparison.** Rank services on a date (daily data) or in a quarter (survey data), for one dataset and one comparable amount. List what was left out and why.
+- **F5. Comparison.** Order services by cost on a date (daily data) or in a quarter (survey data), for one dataset and one comparable amount. Give ranks only if every cost uses the same reference rate. Show stale costs apart, with a warning. List what was left out and why.
 - **F6. Trends.** Cost per service at the dataset's own frequency, with gaps visible, and medians with the number of observations behind them.
-- **F6a. World Bank extract.** Genuine quarterly survey rows for this corridor, kept as a separate dataset.
+- **F6a. World Bank extract.** Genuine quarterly survey rows for this corridor, kept as a separate dataset with the costs the World Bank reported.
 - **F7. Annual difference.** Convert a difference in cost percentage into AED per year for a monthly amount. The AED 2,000 example is labelled hypothetical.
 - **F8. Quality.** Count missing, stale, inconsistent and invalid observations, by provider and reason.
 - **F9. API.** Read-only endpoints for F1 and F4 to F8.
@@ -55,22 +55,22 @@ These take priority over every feature.
 
 | Page | Question it answers | Main content |
 |---|---|---|
-| Compare | What did the same transfer cost at each provider on this date, or in this quarter? | Ranked table; stacked bar of fee and markup; recipient amount |
-| Trends | How did cost and exchange rates move? | Daily cost by provider; quoted rates against the reference; breaks where data is missing |
+| Compare | What did the same transfer cost at each provider on this date, or in this quarter? | Bar of fee and markup; table with recipient amount; stale costs apart; quotes left out |
+| Trends | How did cost and exchange rates move? | Cost by service; quoted rates against the reference; breaks where data is missing; medians with their counts |
 | Annual cost | What does a cost difference add up to? | Monthly amount and two cost percentages; AED 2,000 at 1.1% and 4.7% by default |
 | Data and method | Can I trust this? | Coverage, rejected rows and reasons, source and licence, formulas, limitations |
 
-**Every page** shows the dataset, the observation date and, for the demonstration, the line "Synthetic data. Fictional providers. Not real quotations."
+**Annual cost** uses no dataset and is labelled hypothetical. **Every other page** shows the dataset, the observation dates, the attribution for the survey and, for the demonstration, the line "Synthetic data. Fictional providers. Not real quotations."
 
-**Design rules.** The layout is closer to a printed research note than a web app: one typeface, a left-aligned column, thin rules rather than boxes, right-aligned tabular figures. One accent colour highlights the selected provider and the others are grey. Fee and markup use two colour-blind-safe hues, always with text labels. Text contrast is at least 4.5:1. There are no gradients, badges, icons, emoji or metric cards, and no chart that repeats a table beside it.
+**Design rules.** The layout is closer to a printed research note than a web app: one typeface, a left-aligned column, thin rules rather than boxes, right-aligned tabular figures. One accent colour highlights the selected provider and the others are grey. Fee and markup use two colour-blind-safe hues, always with text labels. Text contrast is at least 4.5:1. There are no gradients, badges, icons, emoji or metric cards. Each chart has a table with its exact values, for readers who cannot use the chart.
 
 **Markup can be negative**, so the breakdown is a bar around a zero line. It is never a pie chart or a "share of cost".
 
 ## 6. Quality requirements
 
 - Python 3.11 and 3.12, with the tests passing on both. Ruff lint and format clean. Locked with uv.
-- No network access in the application or the tests.
-- Runtime dependencies: pandas, then in M3 FastAPI, Uvicorn, Streamlit and one HTTP client. Charts use Altair, which Streamlit already installs. SQLite comes from the standard library.
+- No network access in the application or the tests, beyond this computer. The one exception is the API's `/docs` page, whose viewer FastAPI loads from a public CDN.
+- Runtime dependencies: pandas, FastAPI, Uvicorn, Streamlit and HTTPX. Charts use Altair, which Streamlit already installs. SQLite comes from the standard library.
 - Streamlit usage statistics are switched off in the committed configuration.
 
 ## 7. Test plan
@@ -83,10 +83,10 @@ These take priority over every feature.
 | D. Database | Every constraint refuses bad data; a failed import leaves nothing behind |
 | E. Import | Same file twice; overlapping files; conflicting values; malformed files; each rejection reason |
 | F. Missing data | Blank fee, blank reference, stale reference, missing days: never filled |
-| G. API | Valid and invalid parameters; error format; writes impossible |
-| H. Dashboard | Each page runs under Streamlit's test tool, shows the synthetic label, and agrees with the API |
+| G. API | Over real local HTTP: hand-calculated costs; agreement with the analytics; valid and invalid parameters; error format; writes impossible |
+| H. Dashboard | Each page runs under Streamlit's test tool against a running API, shows its dataset label, and shows the values of separate API calls; empty, faulty and unavailable cases |
 
-A test fixture blocks network connections, so "offline" is enforced.
+A test fixture blocks every connection except to this computer, so "offline" is enforced.
 
 ## 8. Milestones
 

@@ -1,14 +1,21 @@
-"""Command line. These commands are the only code that writes to the database."""
+"""Command line. The init, demo and import commands are the only code that writes."""
 
 import argparse
+import os
+import subprocess
 import sys
 from pathlib import Path
 
+import uvicorn
+
 from remitcost import db
+from remitcost.api import create_app
 from remitcost.ingest import ImportFileError, ImportResult, import_csv
 from remitcost.synthetic import write_demo
 
 DEFAULT_DB = Path("data/remitcost.db")
+DASHBOARD = Path(__file__).with_name("dashboard.py")
+HOST = "127.0.0.1"  # both servers are for this computer only
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,7 +27,18 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("demo", help="generate and import the synthetic demonstration data")
     importer = commands.add_parser("import", help="import a CSV and its .meta.toml file")
     importer.add_argument("file", type=Path)
+    api = commands.add_parser("api", help="serve the read-only API on this computer")
+    api.add_argument("--port", type=int, default=8000)
+    dashboard = commands.add_parser("dashboard", help="open the dashboard; needs the API running")
+    dashboard.add_argument("--port", type=int, default=8501)
+    dashboard.add_argument("--api-url", default=f"http://{HOST}:8000")
     args = parser.parse_args(argv)
+
+    if args.command == "api":
+        uvicorn.run(create_app(args.db), host=HOST, port=args.port, ws="none")
+        return 0
+    if args.command == "dashboard":
+        return _run_dashboard(args.port, args.api_url)
 
     try:
         if args.command == "init":
@@ -40,6 +58,16 @@ def main(argv: list[str] | None = None) -> int:
     except (db.DatabaseError, ImportFileError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
+
+
+def _run_dashboard(port: int, api_url: str) -> int:
+    command = [sys.executable, "-m", "streamlit", "run", str(DASHBOARD)]
+    command += ["--server.address", HOST, "--server.port", str(port)]
+    command += ["--browser.gatherUsageStats", "false"]
+    try:
+        return subprocess.run(command, env={**os.environ, "REMITCOST_API": api_url}).returncode
+    except KeyboardInterrupt:
+        return 0
 
 
 def _report(result: ImportResult) -> int:
