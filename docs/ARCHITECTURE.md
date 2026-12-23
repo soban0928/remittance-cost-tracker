@@ -117,4 +117,4 @@ Codes: `invalid_parameter` (422), `not_found` (404), `method_not_allowed` (405),
 
 ## 6. Continuous integration
 
-GitHub Actions on Python 3.11 and 3.12: `uv sync --locked`, Ruff lint, Ruff format check, pytest, then `remitcost init` and `remitcost demo` run twice to confirm the second changes nothing. The World Bank extract is also imported twice. Actions are pinned by commit with read-only permissions, as in the owner's other projects. It cannot run until the repository is published.
+GitHub Actions on Python 3.11 and 3.12: `uv sync --locked`, Ruff lint, Ruff format check, pytest, then `remitcost init` and `remitcost demo` run twice to confirm the second changes nothing. The World Bank extract is also imported twice. Actions are pinned by commit with read-only permissions, as in the owner's other projects.

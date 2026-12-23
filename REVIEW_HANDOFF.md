@@ -1,7 +1,7 @@
 # Review handoff: release
 
 - **Date:** 2026-12-23
-- **State:** independent review is complete and its one defect is fixed. **Not published.** The repository is local, on branch `main`, with no remote, and waits for the owner's approval to push.
+- **State:** independent review is complete and its one defect is fixed. Published on 2026-12-23 at https://github.com/soban0928/remittance-cost-tracker, with the owner's approval.
 - **To run it:** see the [README](README.md#run-it).
 
 ## 1. Independent review
@@ -39,7 +39,7 @@ The owner reports that an independent source review reproduced the major README 
 
 **Found this way:** the dashboard's colours and privacy settings came from a file in the project folder, so an installed copy ignored them. The `dashboard` command now passes them itself.
 
-GitHub Actions has not run, because the repository is not published. The same steps were run locally on macOS, not on Linux.
+GitHub Actions passed on Linux with Python 3.11 and 3.12 in its [first run](https://github.com/soban0928/remittance-cost-tracker/actions/runs/51227298362), on commit `94605de`. The checks above were run locally on macOS.
 
 ## 4. Privacy audit
 
@@ -70,7 +70,3 @@ A pattern search cannot prove that nothing private exists. It is worth a quick r
 ## 7. AI assistance
 
 Anthropic's Claude, through Claude Code, wrote the code, tests and documents, and ran the checks above. The owner set the requirements, made the design decisions and approved each milestone. The independent review in section 1 is recorded as the owner reported it.
-
-## 8. Before publishing
-
-Publishing needs the owner's separate approval. After that: create an empty GitHub repository named `remittance-cost-tracker`, push `main`, and confirm that GitHub Actions passes on both Python versions.
