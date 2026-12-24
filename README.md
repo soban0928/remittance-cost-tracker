@@ -119,7 +119,7 @@ The tests run offline on Python 3.11 and 3.12. They include hand calculations, t
 
 ## AI assistance
 
-Developed with slight AI assistance under my direction.
+Developed with AI assistance under my direction.
 
 ## Licence
 

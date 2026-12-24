@@ -39,7 +39,7 @@ The owner reports that an independent source review reproduced the major README 
 
 **Found this way:** the dashboard's colours and privacy settings came from a file in the project folder, so an installed copy ignored them. The `dashboard` command now passes them itself.
 
-GitHub Actions passed on Linux with Python 3.11 and 3.12 in its [first run](https://github.com/soban0928/remittance-cost-tracker/actions/runs/51227298362), on commit `94605de`. The checks above were run locally on macOS.
+GitHub Actions passed on Linux with Python 3.11 and 3.12 in its [first run](https://github.com/soban0928/remittance-cost-tracker/actions/runs/51227298362). The checks above were run locally on macOS.
 
 ## 4. Privacy audit
 
@@ -69,6 +69,6 @@ A pattern search cannot prove that nothing private exists. It is worth a quick r
 
 ## 7. AI assistance
 
-Developed with slight AI assistance under my direction.
+Developed with AI assistance under my direction.
 
 The independent review in section 1 is recorded as the owner reported it.
