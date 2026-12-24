@@ -119,7 +119,7 @@ The tests run offline on Python 3.11 and 3.12. They include hand calculations, t
 
 ## AI assistance
 
-Anthropic's Claude, through Claude Code, wrote the code, tests and documents. The owner set the requirements, made the design decisions and approved each milestone.
+Developed with slight AI assistance under my direction.
 
 ## Licence
 

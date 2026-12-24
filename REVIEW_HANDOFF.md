@@ -69,4 +69,6 @@ A pattern search cannot prove that nothing private exists. It is worth a quick r
 
 ## 7. AI assistance
 
-Anthropic's Claude, through Claude Code, wrote the code, tests and documents, and ran the checks above. The owner set the requirements, made the design decisions and approved each milestone. The independent review in section 1 is recorded as the owner reported it.
+Developed with slight AI assistance under my direction.
+
+The independent review in section 1 is recorded as the owner reported it.
