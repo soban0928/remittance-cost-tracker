@@ -69,6 +69,6 @@ A pattern search cannot prove that nothing private exists. It is worth a quick r
 
 ## 7. AI assistance
 
-Developed with AI assistance under my direction.
+Developed by me with slight assistance.
 
 The independent review in section 1 is recorded as the owner reported it.
